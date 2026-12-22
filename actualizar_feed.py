@@ -1,0 +1,234 @@
+"""Lee CAP oficial y actualiza el JSON estático. Requiere Python 3.11+."""
+import argparse
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import datetime, timezone
+from html.parser import HTMLParser
+import json
+from pathlib import Path
+import re
+from urllib.parse import urljoin
+from urllib.request import Request, urlopen
+from xml.etree import ElementTree as ET
+from zoneinfo import ZoneInfo
+
+HOST = 'https://ssl.smn.gob.ar'
+INDEX = HOST + '/CAP/AR.php'
+RSS = HOST + '/feeds/CAP/avisocortoplazo/rss_acpCAP.xml'
+CAP_URL = re.compile(
+    re.escape(HOST) + r'/feeds/CAP/(?:xml_generados|avisocortoplazo)/[A-Za-z0-9_.-]+\.xml'
+)
+ART = ZoneInfo('America/Argentina/Buenos_Aires')
+WEST, SOUTH, EAST, NORTH = -58.64, -34.78, -58.22, -34.42
+
+
+def request(url):
+    req = Request(url, headers={'User-Agent': 'MapaSMN/2.0 (lector CAP)', 'Cache-Control': 'no-cache'})
+    with urlopen(req, timeout=12) as response:
+        if not response.geturl().startswith(HOST + '/'):
+            raise ValueError('Redirección fuera del SMN')
+        data = response.read(2_000_001)
+        if len(data) > 2_000_000:
+            raise ValueError('Respuesta demasiado grande')
+        return data
+
+
+class CAPIndex(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.links = set()
+        self.in_title = False
+        self.title = ''
+
+    def handle_starttag(self, tag, attrs):
+        if tag == 'title':
+            self.in_title = True
+        if tag == 'a':
+            url = urljoin(INDEX, dict(attrs).get('href') or '')
+            if CAP_URL.fullmatch(url) and url != RSS:
+                self.links.add(url)
+
+    def handle_endtag(self, tag):
+        if tag == 'title':
+            self.in_title = False
+
+    def handle_data(self, data):
+        if self.in_title:
+            self.title += data
+
+
+def index_links(data):
+    page = CAPIndex()
+    page.feed(data.decode('utf-8', errors='replace'))
+    if 'rss cap smn' not in page.title.strip().lower() or not page.links:
+        raise ValueError('Índice CAP vacío o irreconocible')
+    return page.links
+
+
+def value(node, tag):
+    return (node.findtext('{*}' + tag) or '').strip()
+
+
+def rss_links(data):
+    root = ET.fromstring(data)
+    channel = root.find('{*}channel')
+    if root.tag != 'rss' or channel is None or not re.search(r'meteorol[oó]gico nacional', value(channel, 'title'), re.I):
+        raise ValueError('RSS del SMN irreconocible')
+    links = set()
+    for item in channel.findall('{*}item'):
+        url = urljoin(RSS, value(item, 'link'))
+        if not CAP_URL.fullmatch(url) or '/avisocortoplazo/' not in url or url == RSS:
+            raise ValueError('Enlace CAP inválido en el RSS')
+        links.add(url)
+    return links
+
+
+def date(text):
+    timestamp = datetime.fromisoformat(text)
+    return timestamp if timestamp.tzinfo else timestamp.replace(tzinfo=ART)
+
+
+def intersects(polygon):
+    """Intersección real del polígono con el recorte del mapa."""
+    clipped = polygon
+    for axis, boundary, sense in ((0, WEST, 1), (0, EAST, -1), (1, SOUTH, 1), (1, NORTH, -1)):
+        points, clipped = clipped, []
+        if not points:
+            return False
+        previous = points[-1]
+        for point in points:
+            current_in = sense * (point[axis] - boundary) >= 0
+            previous_in = sense * (previous[axis] - boundary) >= 0
+            if current_in != previous_in:
+                fraction = (boundary - previous[axis]) / (point[axis] - previous[axis])
+                cross = list(previous)
+                cross[axis] = boundary
+                other = 1 - axis
+                cross[other] += fraction * (point[other] - previous[other])
+                clipped.append(cross)
+            if current_in:
+                clipped.append(point)
+            previous = point
+    return bool(clipped)
+
+
+def document(url, data):
+    root = ET.fromstring(data)
+    if root.tag != '{urn:oasis:names:tc:emergency:cap:1.2}alert':
+        raise ValueError('Respuesta distinta de CAP 1.2')
+    meta = {key: value(root, key) for key in ('identifier', 'status', 'scope', 'msgType', 'sent', 'references')}
+    if not all(meta[key] for key in ('identifier', 'status', 'scope', 'msgType', 'sent')):
+        raise ValueError('Faltan campos de identificación CAP')
+    if meta['status'].lower() != 'actual' or meta['scope'].lower() != 'public':
+        return set(), []
+    kind = meta['msgType'].lower()
+    refs = {ref.split(',')[1] for ref in meta['references'].split() if ref.count(',') == 2}
+    if kind in ('cancel', 'ack', 'error'):
+        return refs if kind == 'cancel' else set(), []
+    if kind not in ('alert', 'update'):
+        raise ValueError('Tipo de boletín CAP desconocido')
+    rows = []
+    infos = root.findall('{*}info')
+    if not infos:
+        raise ValueError('Boletín sin datos de alerta')
+    for info in infos:
+        if value(info, 'language').lower().split('-')[0] not in ('', 'es'):
+            continue
+        polygons, names = [], []
+        for area in info.findall('{*}area'):
+            local_polygons = []
+            for node in area.findall('{*}polygon'):
+                polygon = []
+                for point in (node.text or '').split():
+                    lat, lon = map(float, point.split(','))
+                    if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+                        raise ValueError('Coordenadas CAP inválidas')
+                    polygon.append([lon, lat])
+                if len({tuple(point) for point in polygon}) < 3:
+                    raise ValueError('Polígono CAP incompleto')
+                if intersects(polygon):
+                    if polygon[0] != polygon[-1]:
+                        polygon.append(polygon[0])
+                    local_polygons.append(polygon)
+            if local_polygons:
+                polygons.extend(local_polygons)
+                names.append(value(area, 'areaDesc'))
+        if not polygons:
+            continue
+        row = {key: value(info, key) for key in ('event', 'headline', 'description', 'severity')}
+        start = date(value(info, 'onset') or value(info, 'effective') or meta['sent'])
+        end = date(value(info, 'expires'))
+        if end <= start:
+            raise ValueError('Vigencia CAP inválida')
+        row.update(
+            identifier=meta['identifier'], sent=date(meta['sent']).isoformat(),
+            onset=start.isoformat(), expires=end.isoformat(),
+            url=url, polygons=polygons, area=', '.join(filter(None, names)),
+            category='acp' if '/avisocortoplazo/' in url else 'alerta',
+            hail=bool(re.search(r'\bgranizo\b', row['headline'] + ' ' + row['description'], re.I)),
+        )
+        rows.append(row)
+    return refs if kind == 'update' else set(), rows
+
+
+def collect(download, clock):
+    links = set()
+    errors = []
+    for source, parse in ((INDEX, index_links), (RSS, rss_links)):
+        try:
+            links.update(parse(download(source)))
+        except (OSError, ValueError, ET.ParseError) as exc:
+            errors.append(f'{source}: {exc}')
+
+    if errors:
+        return [], errors, clock()
+
+    # El índice contiene alertas nacionales de varios fenómenos.
+    selected = sorted(url for url in links if '/avisocortoplazo/' in url or '_Tormenta_' in url)
+    records, replaced = [], set()
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        pending = {pool.submit(download, url): url for url in selected}
+        for task in as_completed(pending):
+            url = pending[task]
+            try:
+                refs, rows = document(url, task.result())
+                records.extend(rows)
+                replaced.update(refs)
+            except (OSError, ValueError, ET.ParseError) as exc:
+                errors.append(f'{url}: {exc}')
+    moment = clock()
+    unique = {}
+    for row in sorted(records, key=lambda item: (date(item['sent']), item['url'])):
+        if row['identifier'] in replaced or date(row['expires']) <= moment:
+            continue
+        key = (row['category'], row['event'], row['severity'], row['onset'], row['expires'],
+               json.dumps(row['polygons']))
+        unique[key] = row
+    return sorted(unique.values(), key=lambda item: (date(item['onset']), item['url'])), errors, moment
+
+
+def update(path, download=request, clock=lambda: datetime.now(timezone.utc)):
+    previous = json.loads(path.read_text(encoding='utf-8')) if path.exists() else {
+        'fetched_at': None, 'items': [],
+    }
+    items, errors, moment = collect(download, clock)
+    if errors:
+        for error in errors:
+            print(error, flush=True)
+        feed = {**previous, 'stale': True, 'error': 'Consulta incompleta al SMN'}
+        if feed == previous:
+            return feed
+    else:
+        feed = {'fetched_at': moment.isoformat(),
+                'stale': False, 'error': None, 'items': items}
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temp = path.with_suffix('.tmp')
+    temp.write_text(json.dumps(feed, ensure_ascii=False, separators=(',', ':')) + '\n', encoding='utf-8')
+    temp.replace(path)
+    print(f'{len(feed["items"])} boletines guardados. Desactualizado: {feed["stale"]}.', flush=True)
+    return feed
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--output', type=Path, default=Path('site/feed.json'))
+    update(parser.parse_args().output)
