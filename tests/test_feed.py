@@ -3,7 +3,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from actualizar_feed import HOST, INDEX, RSS, document, intersects, update
+from actualizar_feed import HOST, INDEX, RSS, document, index_links, intersects, update
 
 
 FIXTURES = Path(__file__).with_name('fixtures')
@@ -36,6 +36,11 @@ class FeedTest(unittest.TestCase):
         self.hail = next(row for row in rows if row['hail'])
         self.start = datetime.fromisoformat(self.hail['onset'])
         self.end = datetime.fromisoformat(self.hail['expires'])
+
+    def test_index_accepts_rss_alert_links(self):
+        xml = (f'<rss><channel><title>Servicio Meteorologico Nacional</title>'
+               f'<item><title>Tormentas</title><link>{self.url}</link></item></channel></rss>')
+        self.assertEqual(index_links(xml.encode()), {self.url})
 
     def test_real_local_bulletin(self):
         feed = update(self.path, replay(self.url, self.xml), lambda: self.start)
