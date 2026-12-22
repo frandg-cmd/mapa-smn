@@ -85,4 +85,8 @@ class FeedTest(unittest.TestCase):
         self.assertEqual(document(REMOTE_ACP, acp), (set(), []))
 
     def test_bounding_box_overlap_is_not_enough(self):
-        self.assertFalse(intersects([[-58.1, -34.6], [-58.1, -34.1], [-58.4, -34.1]]))
+        self.assertFalse(intersects([[-58.13, -34.45], [-58.12, -34.45], [-58.12, -34.44]]))
+
+    def test_region_includes_ezeiza_beyond_the_original_extent(self):
+        self.assertTrue(intersects([[-58.535, -34.856], [-58.530, -34.856], [-58.530, -34.850]]))
+        self.assertFalse(intersects([[-58.925, -34.665], [-58.920, -34.665], [-58.920, -34.660]]))

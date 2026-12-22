@@ -2,7 +2,7 @@
 <html lang="es-AR">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Mapa SMN · CABA</title>
+<title>Mapa SMN · Gran Buenos Aires</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
 <style>
 :root{font:16px/1.45 system-ui,sans-serif;color:#153934;background:#edf2ee}*{box-sizing:border-box}body{margin:0}main{max-width:1160px;margin:auto;padding:22px}
@@ -10,10 +10,11 @@ header{display:flex;align-items:end;justify-content:space-between;gap:16px;flex-
 .toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.toolbar button{border:1px solid #aebfb6;border-radius:8px;background:#fff;color:#163e34;font:inherit;font-weight:650;min-height:44px;padding:8px 13px;cursor:pointer}.toolbar button[aria-pressed=true]{background:#17493d;color:#fff;border-color:#17493d}button:focus-visible,a:focus-visible{outline:3px solid #0867b7;outline-offset:2px}
 .grid{display:grid;grid-template-columns:minmax(0,3fr) minmax(265px,1fr);gap:14px}.mapbox,.panel{border:1px solid #c7d5cf;border-radius:14px;overflow:hidden;background:#fff}.mapbox{position:relative}#map{height:clamp(410px,64vh,690px);background:#d8e2dd}.panel{padding:16px;max-height:clamp(410px,64vh,690px);overflow:auto}.panel h2{font-size:1.1rem;margin:0 0 8px}.update{font-size:.87rem;color:#36584d}.warn{background:#fff1cc;color:#533505;padding:10px;border-radius:7px}.alert{margin-top:8px;border:1px solid #c8d4cc;border-left:5px solid var(--accent,#a66900);border-radius:8px;padding:10px;width:100%;text-align:left;background:#fff;font:inherit;color:inherit;cursor:pointer}.alert strong,.alert span{display:block}.alert span{font-size:.83rem}.xml{display:inline-block;font-size:.83rem;padding:8px 0 4px}.alert[aria-current=true]{background:#f1f6f3}.legend{display:flex;gap:12px;flex-wrap:wrap;padding:10px 13px;font-size:.83rem}.mark{width:11px;height:11px;display:inline-block;border:1px solid #643e0f;margin-right:4px;border-radius:2px}footer{font-size:.88rem;color:#47635a;margin:13px 0}a{color:#185648}.leaflet-popup-content{font:14px/1.4 system-ui,sans-serif}.leaflet-popup-content p{margin:5px 0}
 .buscar-zona{margin:0 0 16px}.buscar-zona label{display:block;font-size:.87rem;font-weight:750;margin-bottom:4px}.buscar-zona input{flex:1 1 220px;min-width:0;min-height:44px;padding:8px 12px;border:1px solid #aebfb6;border-radius:8px;font:inherit;color:inherit}.buscar-zona input:focus-visible{outline:3px solid #0867b7;outline-offset:2px}.resultados-zona{margin-top:8px}.resultados-zona[hidden],.buscar-zona p:empty{display:none}.buscar-zona p{margin:8px 0 0}.zonas{padding-bottom:12px;margin-bottom:16px;border-bottom:1px solid #c7d5cf}.zonas ul{padding:0;margin:8px 0 0;list-style:none}.zonas li{padding:8px 0;border-top:1px solid #e2eae4}.zonas li p{margin:4px 0 0}.zona-activa{color:#703700;font-weight:750}.zona-nombre,.zona-quitar{border:0;background:none;color:#185648;font:inherit;text-decoration:underline;text-align:left;cursor:pointer;padding:4px 0}.zona-quitar{font-size:.82rem;margin-left:12px}.accion-zona{margin-top:8px;padding:8px 12px;min-height:44px;border:1px solid #17493d;border-radius:8px;background:#17493d;color:#fff;font:inherit;font-weight:650;cursor:pointer}.accion-zona[aria-pressed=true]{background:#fff;color:#17493d}.leaflet-popup-content details{margin-top:8px}.leaflet-popup-content summary{color:#185648;cursor:pointer}button:disabled{opacity:.6;cursor:wait}
+.resumen-boletin,.alert .resumen-boletin{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px}.reloj,.alert .reloj{width:64px;height:64px;display:grid;align-content:center;justify-items:center;position:relative;line-height:1.15;font-size:.82rem;text-align:center;font-variant-numeric:tabular-nums}.reloj::before{content:'';position:absolute;inset:0;border-radius:50%;background:repeating-conic-gradient(transparent 0deg 34deg,#fff 34deg 36deg),conic-gradient(var(--accent,#b07306) var(--restante,0%),#dce5df 0);mask:radial-gradient(farthest-side,transparent calc(100% - 7px),#000 calc(100% - 6px))}.reloj strong,.reloj small{display:block}.reloj small{font-size:.67rem}.xml-lista{margin:8px 0 12px}.xml-lista summary{color:#185648;cursor:pointer}.xml-lista ul{padding-left:18px;font-size:.83rem}.xml-lista li+li{margin-top:6px}.poligono-oculto{margin-left:8px}.notificaciones{margin-top:8px}.notificaciones button{padding:6px 8px;min-height:36px;font-size:.82rem}.notificaciones[hidden],#estado-notificacion:empty{display:none}
 @media(max-width:730px){main{padding:12px}.grid{grid-template-columns:1fr}.panel{max-height:none}#map{height:53vh;min-height:335px}header{margin-bottom:12px}}
 </style></head>
 <body><main>
-<header><div><div class="brand">Servicio Meteorológico Nacional · CAP</div><h1>Alertas en CABA y alrededores</h1><p class="sub">Polígonos oficiales de alertas y avisos del SMN. Este mapa no es un radar.</p></div>
+<header><div><div class="brand">Servicio Meteorológico Nacional · CAP</div><h1>Alertas en Gran Buenos Aires</h1><p class="sub">Polígonos oficiales de alertas y avisos del SMN. Este mapa no es un radar.</p></div>
 <div class="toolbar"><button id="hail" aria-pressed="true">Solo granizo</button><button id="all" aria-pressed="false">Todas las tormentas</button><button id="home">Centrar mapa</button><button id="refresh">Actualizar</button></div></header>
 <div class="buscar-zona">
 <form id="buscar-zona"><label for="nombre-zona">Buscá un barrio o localidad</label><div class="toolbar"><input id="nombre-zona" type="search" minlength="2" maxlength="100" required autocomplete="off" placeholder="Ej. Palermo, Morón"><button type="submit">Buscar</button><button id="ubicacion" type="button">Mi ubicación</button></div></form>
@@ -21,24 +22,29 @@ header{display:flex;align-items:end;justify-content:space-between;gap:16px;flex-
 </div>
 <div class="grid"><div class="mapbox"><div id="map" aria-label="Mapa de polígonos de alerta"></div>
 <div class="legend"><span><i class="mark" style="background:#f4bc32"></i>Amarilla</span><span><i class="mark" style="background:#ef8a3a"></i>Naranja</span><span><i class="mark" style="background:#d4454d"></i>Roja</span><span>Trazo discontinuo · futura</span></div></div>
-<aside class="panel"><section class="zonas" aria-labelledby="titulo-zonas"><h2 id="titulo-zonas">Mis alertas</h2><p id="estado-zonas" class="update" role="status">Tocá una zona del mapa para habilitar una alerta.</p><ul id="zonas-guardadas"></ul></section><h2>Boletines</h2><p id="stamp" class="update" aria-live="polite">Conectando al feed…</p><p id="warn" class="warn" role="status" hidden></p><div id="list"></div></aside></div>
+<aside class="panel"><section class="zonas" aria-labelledby="titulo-zonas"><h2 id="titulo-zonas">Mis alertas</h2><p id="estado-zonas" class="update" role="status">Tocá una zona del mapa para habilitar una alerta.</p><ul id="zonas-guardadas"></ul><div id="ui-notificaciones" class="toolbar notificaciones" hidden><button id="notificaciones" type="button">Activar notificaciones de Chrome</button></div><p id="estado-notificacion" class="update" role="status"></p></section><h2>Boletines</h2><p id="stamp" class="update" aria-live="polite">Conectando al feed…</p><p id="warn" class="warn" role="status" hidden></p><details class="xml-lista"><summary>XML oficiales del Gran Buenos Aires</summary><ul id="xml-gba"></ul></details><div id="list"></div></aside></div>
 <footer>Horario de Argentina · Consulta programada cada 15 min. GitHub Actions puede demorarse. · <a href="https://ssl.smn.gob.ar/CAP/AR.php" target="_blank" rel="noopener">Feed oficial del SMN</a></footer>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
 <script type="module">
 const archivoLocal=location.protocol==='file:';
 const {buscarLocalidades, contiene, puntoInterior}=archivoLocal?{}:await import('./zonas.js');
+const notificaciones=archivoLocal?null:await import('./avisos.js');
+const cobertura=archivoLocal?null:await fetch('./gba.json',{signal:AbortSignal.timeout(5000)})
+ .then(r=>r.ok?r.json():null).catch(()=>null);
 const L=window.L;
 const $=id=>document.getElementById(id), labels={moderate:'Amarilla',severe:'Naranja',extreme:'Roja'};
 const colors={moderate:'#b07306',severe:'#bb4c0c',extreme:'#aa233a'};
 const fmt=new Intl.DateTimeFormat('es-AR',{timeZone:'America/Argentina/Buenos_Aires',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 const maxAge=30*60*1000;
 const officialXML=/^https:\/\/ssl\.smn\.gob\.ar\/feeds\/CAP\/(?:xml_generados|avisocortoplazo)\/[a-z0-9_.-]+\.xml$/i;
-const initialBounds=[[-34.78,-58.64],[-34.42,-58.22]];
+const initialBounds=cobertura?.limites||[[-35.01,-58.90],[-34.00,-58.01]];
 let map=null, layer=null, mode='hail', data=null, pending=false, offline=false;
 const keyZonas='mapa-smn-zonas';
+const keyPoligonos='mapa-smn-poligonos-ocultos';
 let activeUrl=null, nextRender=null, rendered=null, popup=null, seleccion=null;
 let zonas=leerZonas(), filas=[], feedActual=false, guardadoTemporal=false, busqueda=null;
+const ocultos=new Set(leerLista(keyPoligonos).filter(id=>typeof id==='string'));
 if(L&&!archivoLocal){
   map=L.map('map',{scrollWheelZoom:false}).fitBounds(initialBounds,{padding:[8,8],maxZoom:11});
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{
@@ -54,12 +60,15 @@ if(L&&!archivoLocal){
 }
 function el(tag,text){const e=document.createElement(tag);if(text)e.textContent=text;return e}
 function warning(t){$('warn').textContent=t;$('warn').hidden=!t}
-function leerZonas(){
+function leerLista(key){
  try{
-  const lista=JSON.parse(localStorage.getItem(keyZonas)||'[]');
-  return Array.isArray(lista)?lista.filter(z=>typeof z?.id==='string'&&typeof z.nombre==='string'&&
-   Number.isFinite(z.lat)&&Number.isFinite(z.lng)):[];
+  const lista=JSON.parse(localStorage.getItem(key)||'[]');
+  return Array.isArray(lista)?lista:[];
  }catch{return []}
+}
+function leerZonas(){
+ return leerLista(keyZonas).filter(z=>typeof z?.id==='string'&&typeof z.nombre==='string'&&
+  Number.isFinite(z.lat)&&Number.isFinite(z.lng));
 }
 function cambiarZona(zona,habilitar){
  zonas=zonas.filter(z=>z.id!==zona.id);
@@ -72,9 +81,8 @@ function cambiarZona(zona,habilitar){
 function puntoDelMapa({lat,lng}){
  return {id:`mapa:${lat.toFixed(5)},${lng.toFixed(5)}`,nombre:`Zona ${lat.toFixed(3)}, ${lng.toFixed(3)}`,lat,lng};
 }
-function enRecorte({lat,lng}){
- const [[sur,oeste],[norte,este]]=initialBounds;
- return lat>=sur&&lat<=norte&&lng>=oeste&&lng<=este;
+function enRecorte(punto){
+ return cobertura?.poligonos?.some(poligono=>contiene(poligono,punto))||false;
 }
 function boletinesEn(zona){
  return filas.filter(a=>a.polygons.some(p=>contiene(p,zona)));
@@ -110,6 +118,31 @@ function mostrarZonas(){
   'Tocá una zona del mapa para habilitar una alerta.';
  const texto=mensaje+(guardadoTemporal?' Las preferencias se guardan solo en esta visita.':'');
  if(estado.textContent!==texto)estado.textContent=texto;
+ notificarZonas();
+}
+function notificarZonas(){
+ if(!feedActual||!notificaciones?.activa()||!zonas.length)return;
+ const ahora=Date.now();
+ for(const a of filas){
+  if(Date.parse(a.onset)>ahora||Date.parse(a.expires)<=ahora)continue;
+  const nombres=zonas.filter(zona=>a.polygons.some(p=>contiene(p,zona))).map(zona=>zona.nombre);
+  if(!nombres.length)continue;
+  const {titulo}=detalleBoletin(a);
+  notificaciones.avisar({id:`${a.identifier||a.url}|${a.onset}`,caduca:Date.parse(a.expires),
+   titulo:`SMN · ${titulo}`,zonas:new Intl.ListFormat('es-AR').format(nombres)})
+   .catch(()=>$('estado-notificacion').textContent='Chrome no pudo mostrar la notificación. Revisá los avisos en Mis alertas.');
+ }
+}
+if(notificaciones?.compatible){
+ const boton=$('notificaciones');
+ const rotular=()=>{boton.textContent=notificaciones.activa()?'Desactivar notificaciones de Chrome':'Activar notificaciones de Chrome'};
+ rotular();$('ui-notificaciones').hidden=false;
+ boton.onclick=async()=>{
+  boton.disabled=true;
+  try{$('estado-notificacion').textContent=await notificaciones.alternar();rotular();notificarZonas()}
+  catch{$('estado-notificacion').textContent='No se pudieron activar las notificaciones de Chrome.'}
+  finally{boton.disabled=false}
+ };
 }
 function detalleBoletin(a){
  const level=a.severity.toLowerCase(), color=colors[level]||'#4b655b';
@@ -121,6 +154,44 @@ function detalleBoletin(a){
 }
 function enlaceXML(a){
  const link=el('a','Abrir XML oficial');link.href=a.url;link.target='_blank';link.rel='noopener';return link;
+}
+function reloj(a,color){
+ const elemento=el('span');elemento.className='reloj';elemento.setAttribute('role','img');
+ elemento.dataset.inicio=Date.parse(a.onset);elemento.dataset.fin=Date.parse(a.expires);
+ elemento.style.setProperty('--accent',color);elemento.append(el('strong'),el('small'));
+ actualizarReloj(elemento,Date.now());return elemento;
+}
+function actualizarReloj(elemento,ahora){
+ const inicio=Number(elemento.dataset.inicio),fin=Number(elemento.dataset.fin),futuro=ahora<inicio;
+ const minutos=Math.max(0,Math.ceil(((futuro?inicio:fin)-ahora)/60000));
+ const horas=Math.floor(minutos/60), resto=minutos%60;
+ const principal=horas?`${horas} h`:`${resto} min`;
+ const secundario=horas&&resto?`${resto} min`:'';
+ const fraccion=futuro||fin<=inicio?0:Math.max(0,Math.min(1,(fin-ahora)/(fin-inicio)));
+ elemento.style.setProperty('--restante',`${fraccion*100}%`);
+ elemento.firstElementChild.textContent=futuro?'En':principal;
+ elemento.lastElementChild.textContent=futuro?[principal,secundario].filter(Boolean).join(' '):secundario;
+ elemento.setAttribute('aria-label',`${futuro?'Empieza en':'Restan'} ${principal} ${secundario}`.trim());
+}
+function actualizarRelojes(){
+ const ahora=Date.now();
+ for(const elemento of document.querySelectorAll('.reloj'))actualizarReloj(elemento,ahora);
+}
+function idPoligono(a,p){return `${a.url}|${a.onset}|${JSON.stringify(p)}`}
+function botonPoligono(a,p,enPopup,numero){
+ const id=idPoligono(a,p),estabaOculto=ocultos.has(id);
+ const texto=estabaOculto?'Mostrar polígono':'Ocultar polígono';
+ const boton=el('button',numero?`${texto} ${numero}`:texto);
+ boton.className=enPopup?'accion-zona accion-poligono':'zona-nombre poligono-oculto';
+ boton.setAttribute('aria-pressed',String(!estabaOculto));
+ boton.onclick=evento=>{
+  evento.stopPropagation();
+  if(estabaOculto)ocultos.delete(id);else ocultos.add(id);
+  try{localStorage.setItem(keyPoligonos,JSON.stringify([...ocultos]))}catch{}
+  rendered=null;render();
+  if(enPopup)popup.getElement()?.querySelector('.accion-poligono')?.focus();
+ };
+ return boton;
 }
 function abrirZona(punto,{centrar=false,poligono=null,boletin=null}={}){
  if(!map)return;
@@ -138,8 +209,9 @@ function actualizarPopup(){
  const zona=guardada||punto, pop=el('div');
  pop.append(el('strong',zona.nombre));
  if(a){
-  const {titulo,vigencia}=detalleBoletin(a);
-  pop.append(el('p',titulo),el('p',vigencia));
+  const {titulo,vigencia,color}=detalleBoletin(a);
+  const resumen=el('div'), texto=el('div');resumen.className='resumen-boletin';
+  texto.append(el('p',titulo),el('p',vigencia));resumen.append(texto,reloj(a,color));pop.append(resumen);
   if(!feedActual)pop.append(el('p','Datos desactualizados'));
  }else pop.append(el('p',estadoZona(punto).texto));
  if(guardada||enRecorte(punto)||cubren.length){
@@ -153,6 +225,8 @@ function actualizarPopup(){
   pop.append(boton);
  }
  if(a){
+  const figura=a.polygons.find(p=>poligono&&JSON.stringify(p)===JSON.stringify(poligono))||a.polygons.find(p=>contiene(p,punto));
+  if(figura){pop.append(el('br'),botonPoligono(a,figura,true))}
   if(a.area||a.description){
    const detalle=el('details');detalle.append(el('summary','Detalle del boletín'));
    if(a.area)detalle.append(el('p',a.area));
@@ -167,21 +241,28 @@ function actualizarPopup(){
 function render(){
  const list=$('list'), n=Date.now(), fetched=Date.parse(data?.fetched_at);
  const stale=offline||data?.stale||(Number.isFinite(fetched)&&n-fetched>=maxAge);
- const rows=(data?.items||[])
-  .filter(x=>Date.parse(x.expires)>n&&(mode==='all'||x.hail))
+ const boletines=(data?.items||[])
+  .filter(x=>Date.parse(x.expires)>n)
   .sort((a,b)=>Number(Date.parse(a.onset)>n)-Number(Date.parse(b.onset)>n)||Date.parse(a.onset)-Date.parse(b.onset));
+ const rows=boletines.filter(x=>mode==='all'||x.hail);
  filas=rows;
  feedActual=Number.isFinite(fetched)&&!stale;
- const changes=[fetched+maxAge,...rows.flatMap(a=>[Date.parse(a.onset),Date.parse(a.expires)])];
+ const changes=[fetched+maxAge,...boletines.flatMap(a=>[Date.parse(a.onset),Date.parse(a.expires)])];
  const nextTime=Math.min(...changes.filter(time=>time>n));
  clearTimeout(nextRender);
  if(Number.isFinite(nextTime))nextRender=setTimeout(render,Math.min(nextTime-n+20,2147483647));
- const signature=JSON.stringify([data?.fetched_at,mode,offline,stale,rows.map(a=>[a.url,a.onset,a.expires,Date.parse(a.onset)>n])]);
+ const signature=JSON.stringify([data?.fetched_at,mode,offline,stale,boletines.map(a=>[a.url,a.onset,a.expires,Date.parse(a.onset)>n])]);
  if(signature===rendered)return;
  rendered=signature;
  mostrarZonas();
  if(map?.hasLayer(popup))actualizarPopup();
  list.replaceChildren();if(layer)layer.clearLayers();
+ const xmlGba=$('xml-gba');xmlGba.replaceChildren();
+ for(const a of new Map(boletines.map(a=>[a.url,a])).values()){
+  const item=el('li'),link=enlaceXML(a),{titulo,vigencia}=detalleBoletin(a);
+  link.textContent=`${titulo} · ${vigencia}`;item.append(link);xmlGba.append(item);
+ }
+ if(!boletines.length)xmlGba.append(el('li','No hay XML vigentes o futuros en el feed.'));
  $('stamp').textContent=Number.isFinite(fetched)?'Última consulta exitosa · '+fmt.format(fetched):'Sin consulta exitosa registrada';
  warning(stale?(offline?'Datos desactualizados · No se pudo cargar el feed del sitio.':
   data.error?'Datos desactualizados · La consulta al SMN quedó incompleta.':
@@ -195,15 +276,22 @@ function render(){
   const {futura,level,color,titulo,vigencia}=detalleBoletin(a);
   const entry=el('div');
   const card=el('button');card.type='button';card.className='alert';card.style.setProperty('--accent',color);card.setAttribute('aria-current',String(activeUrl===a.url));
-  card.append(el('strong',titulo),el('span',vigencia),el('span',a.headline||a.event));entry.append(card);list.append(entry);
+  const resumen=el('span'),texto=el('span');resumen.className='resumen-boletin';
+  texto.append(el('strong',titulo),el('span',vigencia),el('span',a.headline||a.event));
+  resumen.append(texto,reloj(a,color));card.append(resumen);entry.append(card);list.append(entry);
   const xml=enlaceXML(a);xml.className='xml';entry.append(xml);
   const shapes=map?a.polygons.map(poligono=>L.polygon(poligono.map(([x,y])=>[y,x]),{
    color,fillColor:level==='moderate'?'#ffd24d':color,fillOpacity:futura?.20:.32,weight:3,
    dashArray:futura?'7 6':null,bubblingMouseEvents:false
-  }).addTo(layer).on('click',({latlng})=>{
+  }).on('click',({latlng})=>{
    const punto=contiene(poligono,latlng)?latlng:puntoInterior(poligono);
    abrirZona(puntoDelMapa(punto),{poligono,boletin:a});
   })):[];
+  shapes.forEach((shape,i)=>{
+   const poligono=a.polygons[i];
+   if(ocultos.has(idPoligono(a,poligono)))entry.append(botonPoligono(a,poligono,false,shapes.length>1?i+1:null));
+   else shape.addTo(layer);
+  });
   card.onclick=()=>{
    activeUrl=a.url;list.querySelectorAll('button').forEach(b=>b.setAttribute('aria-current',String(b===card)));
    if(!map){window.open(a.url,'_blank','noopener');return}
@@ -279,6 +367,10 @@ window.addEventListener('storage',evento=>{if(evento.key===keyZonas){zonas=leerZ
 $('nombre-zona').addEventListener('input',()=>{busqueda?.abort();$('resultados-zona').hidden=true;$('estado-busqueda').textContent=''});
 $('hail').onclick=()=>setMode('hail');$('all').onclick=()=>setMode('all');$('home').onclick=()=>map?.fitBounds(initialBounds,{padding:[8,8],maxZoom:11});$('refresh').onclick=refresh;
 if(archivoLocal){$('stamp').textContent='El HTML se abrió como archivo.';warning('Abrí este mapa desde su dirección en GitHub Pages para ver el feed.')}
-else {refresh();setInterval(()=>{if(!document.hidden)refresh()},45000);document.addEventListener('visibilitychange',()=>{if(!document.hidden){render();refresh()}})}
+else {
+ refresh();setInterval(refresh,45000);
+ setInterval(()=>{if(!document.hidden)actualizarRelojes()},5000);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden){actualizarRelojes();render();refresh()}});
+}
 </script>
 </body></html>

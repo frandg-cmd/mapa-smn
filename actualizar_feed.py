@@ -18,7 +18,7 @@ CAP_URL = re.compile(
     re.escape(HOST) + r'/feeds/CAP/(?:xml_generados|avisocortoplazo)/[A-Za-z0-9_.-]+\.xml'
 )
 ART = ZoneInfo('America/Argentina/Buenos_Aires')
-WEST, SOUTH, EAST, NORTH = -58.64, -34.78, -58.22, -34.42
+GBA = json.loads(Path(__file__).with_name('site').joinpath('gba.json').read_text(encoding='utf-8'))
 
 
 def request(url):
@@ -116,28 +116,54 @@ def date(text):
     return timestamp if timestamp.tzinfo else timestamp.replace(tzinfo=ART)
 
 
+def bounds(points):
+    xs, ys = zip(*points)
+    return min(xs), min(ys), max(xs), max(ys)
+
+
+def overlap(a, b):
+    return a[0] <= b[2] and b[0] <= a[2] and a[1] <= b[3] and b[1] <= a[3]
+
+
+def edges(polygon):
+    return [(a, b) for a, b in zip(polygon, polygon[1:] + polygon[:1]) if a != b]
+
+
+def inside(point, segments):
+    x, y = point
+    result = False
+    for (x1, y1), (x2, y2) in segments:
+        if (y1 > y) != (y2 > y) and x < x1 + (y - y1) * (x2 - x1) / (y2 - y1):
+            result = not result
+    return result
+
+
+def orientation(a, b, c):
+    return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+
+
+def segments_cross(a, b, c, d):
+    return (overlap(bounds((a, b)), bounds((c, d))) and
+            orientation(a, b, c) * orientation(a, b, d) <= 0 and
+            orientation(c, d, a) * orientation(c, d, b) <= 0)
+
+
+GBA_REGIONS = [(bounds(ring), ring[0], edges(ring)) for ring in GBA['poligonos']]
+
+
 def intersects(polygon):
-    """Intersección real del polígono con el recorte del mapa."""
-    clipped = polygon
-    for axis, boundary, sense in ((0, WEST, 1), (0, EAST, -1), (1, SOUTH, 1), (1, NORTH, -1)):
-        points, clipped = clipped, []
-        if not points:
-            return False
-        previous = points[-1]
-        for point in points:
-            current_in = sense * (point[axis] - boundary) >= 0
-            previous_in = sense * (previous[axis] - boundary) >= 0
-            if current_in != previous_in:
-                fraction = (boundary - previous[axis]) / (point[axis] - previous[axis])
-                cross = list(previous)
-                cross[axis] = boundary
-                other = 1 - axis
-                cross[other] += fraction * (point[other] - previous[other])
-                clipped.append(cross)
-            if current_in:
-                clipped.append(point)
-            previous = point
-    return bool(clipped)
+    """Intersección del polígono CAP con al menos un límite de CABA o GBA."""
+    if not polygon:
+        return False
+    extent, segments = bounds(polygon), edges(polygon)
+    for region_bounds, first_point, region_segments in GBA_REGIONS:
+        if not overlap(extent, region_bounds):
+            continue
+        if inside(polygon[0], region_segments) or inside(first_point, segments):
+            return True
+        if any(segments_cross(a, b, c, d) for a, b in segments for c, d in region_segments):
+            return True
+    return False
 
 
 def document(url, data):
