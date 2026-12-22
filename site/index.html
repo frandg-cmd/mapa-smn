@@ -9,7 +9,7 @@
 header{display:flex;align-items:end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:20px}.brand{font-size:.8rem;font-weight:800;letter-spacing:.12em;color:#49665b;text-transform:uppercase}h1{font-size:clamp(1.8rem,4vw,3.5rem);line-height:1.05;margin:.35rem 0}.sub{color:#4d655e;margin:0}
 .toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.toolbar button{border:1px solid #aebfb6;border-radius:8px;background:#fff;color:#163e34;font:inherit;font-weight:650;min-height:44px;padding:8px 13px;cursor:pointer}.toolbar button[aria-pressed=true]{background:#17493d;color:#fff;border-color:#17493d}button:focus-visible,a:focus-visible{outline:3px solid #0867b7;outline-offset:2px}
 .grid{display:grid;grid-template-columns:minmax(0,3fr) minmax(265px,1fr);gap:14px}.mapbox,.panel{border:1px solid #c7d5cf;border-radius:14px;overflow:hidden;background:#fff}.mapbox{position:relative}#map{height:clamp(410px,64vh,690px);background:#d8e2dd}.panel{padding:16px;max-height:clamp(410px,64vh,690px);overflow:auto}.panel h2{font-size:1.1rem;margin:0 0 8px}.update{font-size:.87rem;color:#36584d}.warn{background:#fff1cc;color:#533505;padding:10px;border-radius:7px}.alert{margin-top:8px;border:1px solid #c8d4cc;border-left:5px solid var(--accent,#a66900);border-radius:8px;padding:10px;width:100%;text-align:left;background:#fff;font:inherit;color:inherit;cursor:pointer}.alert strong,.alert span{display:block}.alert span{font-size:.83rem}.xml{display:inline-block;font-size:.83rem;padding:8px 0 4px}.alert[aria-current=true]{background:#f1f6f3}.legend{display:flex;gap:12px;flex-wrap:wrap;padding:10px 13px;font-size:.83rem}.mark{width:11px;height:11px;display:inline-block;border:1px solid #643e0f;margin-right:4px;border-radius:2px}footer{font-size:.88rem;color:#47635a;margin:13px 0}a{color:#185648}.leaflet-popup-content{font:14px/1.4 system-ui,sans-serif}.leaflet-popup-content p{margin:5px 0}
-.buscar-zona{margin:0 0 16px}.buscar-zona label{display:block;font-size:.87rem;font-weight:750;margin-bottom:4px}.buscar-zona input{flex:1 1 220px;min-width:0;min-height:44px;padding:8px 12px;border:1px solid #aebfb6;border-radius:8px;font:inherit;color:inherit}.buscar-zona input:focus-visible{outline:3px solid #0867b7;outline-offset:2px}.resultados-zona{margin-top:8px}.resultados-zona[hidden],.buscar-zona p:empty{display:none}.buscar-zona p{margin:8px 0 0}.zonas{padding-bottom:12px;margin-bottom:16px;border-bottom:1px solid #c7d5cf}.zonas ul{padding:0;margin:8px 0 0;list-style:none}.zonas li{padding:8px 0;border-top:1px solid #e2eae4}.zonas li p{margin:4px 0 0}.zona-activa{color:#703700;font-weight:750}.zona-nombre,.zona-quitar{border:0;background:none;color:#185648;font:inherit;text-decoration:underline;text-align:left;cursor:pointer;padding:4px 0}.zona-quitar{font-size:.82rem;margin-left:12px}.accion-zona{margin-top:8px;padding:8px 12px;min-height:44px;border:1px solid #17493d;border-radius:8px;background:#17493d;color:#fff;font:inherit;font-weight:650;cursor:pointer}.accion-zona[aria-pressed=true]{background:#fff;color:#17493d}button:disabled{opacity:.6;cursor:wait}
+.buscar-zona{margin:0 0 16px}.buscar-zona label{display:block;font-size:.87rem;font-weight:750;margin-bottom:4px}.buscar-zona input{flex:1 1 220px;min-width:0;min-height:44px;padding:8px 12px;border:1px solid #aebfb6;border-radius:8px;font:inherit;color:inherit}.buscar-zona input:focus-visible{outline:3px solid #0867b7;outline-offset:2px}.resultados-zona{margin-top:8px}.resultados-zona[hidden],.buscar-zona p:empty{display:none}.buscar-zona p{margin:8px 0 0}.zonas{padding-bottom:12px;margin-bottom:16px;border-bottom:1px solid #c7d5cf}.zonas ul{padding:0;margin:8px 0 0;list-style:none}.zonas li{padding:8px 0;border-top:1px solid #e2eae4}.zonas li p{margin:4px 0 0}.zona-activa{color:#703700;font-weight:750}.zona-nombre,.zona-quitar{border:0;background:none;color:#185648;font:inherit;text-decoration:underline;text-align:left;cursor:pointer;padding:4px 0}.zona-quitar{font-size:.82rem;margin-left:12px}.accion-zona{margin-top:8px;padding:8px 12px;min-height:44px;border:1px solid #17493d;border-radius:8px;background:#17493d;color:#fff;font:inherit;font-weight:650;cursor:pointer}.accion-zona[aria-pressed=true]{background:#fff;color:#17493d}.leaflet-popup-content details{margin-top:8px}.leaflet-popup-content summary{color:#185648;cursor:pointer}button:disabled{opacity:.6;cursor:wait}
 @media(max-width:730px){main{padding:12px}.grid{grid-template-columns:1fr}.panel{max-height:none}#map{height:53vh;min-height:335px}header{margin-bottom:12px}}
 </style></head>
 <body><main>
@@ -26,7 +26,8 @@ header{display:flex;align-items:end;justify-content:space-between;gap:16px;flex-
 </main>
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
 <script type="module">
-import {buscarLocalidades, contiene, puntoInterior} from './zonas.js';
+const archivoLocal=location.protocol==='file:';
+const {buscarLocalidades, contiene, puntoInterior}=archivoLocal?{}:await import('./zonas.js');
 const L=window.L;
 const $=id=>document.getElementById(id), labels={moderate:'Amarilla',severe:'Naranja',extreme:'Roja'};
 const colors={moderate:'#b07306',severe:'#bb4c0c',extreme:'#aa233a'};
@@ -38,17 +39,17 @@ let map=null, layer=null, mode='hail', data=null, pending=false, offline=false;
 const keyZonas='mapa-smn-zonas';
 let activeUrl=null, nextRender=null, rendered=null, popup=null, seleccion=null;
 let zonas=leerZonas(), filas=[], feedActual=false, guardadoTemporal=false, busqueda=null;
-if(L){
+if(L&&!archivoLocal){
   map=L.map('map',{scrollWheelZoom:false}).fitBounds(initialBounds,{padding:[8,8],maxZoom:11});
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{
     attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
     maxZoom:19
   }).addTo(map);
   layer=L.layerGroup().addTo(map);
-  popup=L.popup({maxWidth:290});
+  popup=L.popup({maxWidth:290,maxHeight:230});
   map.on('click', ({latlng})=>abrirZona(puntoDelMapa(latlng)));
 }else{
-  $('map').textContent='El mapa base no se pudo cargar. Los boletines siguen disponibles en la lista.';
+  $('map').textContent=archivoLocal?'Abrí este mapa desde su dirección en GitHub Pages.':'El mapa base no se pudo cargar. Los boletines siguen disponibles en la lista.';
   for(const element of $('buscar-zona').elements)element.disabled=true;
 }
 function el(tag,text){const e=document.createElement(tag);if(text)e.textContent=text;return e}
@@ -139,9 +140,6 @@ function actualizarPopup(){
  if(a){
   const {titulo,vigencia}=detalleBoletin(a);
   pop.append(el('p',titulo),el('p',vigencia));
-  if(a.area)pop.append(el('p',a.area));
-  if(a.description)pop.append(el('p',a.description));
-  pop.append(enlaceXML(a),el('br'));
   if(!feedActual)pop.append(el('p','Datos desactualizados'));
  }else pop.append(el('p',estadoZona(punto).texto));
  if(guardada||enRecorte(punto)||cubren.length){
@@ -153,6 +151,16 @@ function actualizarPopup(){
    popup.getElement()?.querySelector('.accion-zona')?.focus();
   };
   pop.append(boton);
+ }
+ if(a){
+  if(a.area||a.description){
+   const detalle=el('details');detalle.append(el('summary','Detalle del boletín'));
+   if(a.area)detalle.append(el('p',a.area));
+   if(a.description)detalle.append(el('p',a.description));
+   detalle.ontoggle=()=>popup.update();
+   pop.append(detalle);
+  }
+  const oficial=el('p');oficial.append(enlaceXML(a));pop.append(oficial);
  }
  popup.setContent(pop);
 }
@@ -207,7 +215,7 @@ function render(){
  }
 }
 async function refresh(){
- if(pending||location.protocol==='file:')return;
+ if(pending||archivoLocal)return;
  pending=true;
  try{
   const url=new URL('./feed.json', location.href);
@@ -270,7 +278,7 @@ $('ubicacion').onclick=()=>{
 window.addEventListener('storage',evento=>{if(evento.key===keyZonas){zonas=leerZonas();mostrarZonas();if(map?.hasLayer(popup))actualizarPopup()}});
 $('nombre-zona').addEventListener('input',()=>{busqueda?.abort();$('resultados-zona').hidden=true;$('estado-busqueda').textContent=''});
 $('hail').onclick=()=>setMode('hail');$('all').onclick=()=>setMode('all');$('home').onclick=()=>map?.fitBounds(initialBounds,{padding:[8,8],maxZoom:11});$('refresh').onclick=refresh;
-if(location.protocol==='file:'){$('stamp').textContent='El HTML se abrió como archivo.';warning('Abrí este mapa desde su dirección en GitHub Pages para ver el feed.')}
+if(archivoLocal){$('stamp').textContent='El HTML se abrió como archivo.';warning('Abrí este mapa desde su dirección en GitHub Pages para ver el feed.')}
 else {refresh();setInterval(()=>{if(!document.hidden)refresh()},45000);document.addEventListener('visibilitychange',()=>{if(!document.hidden){render();refresh()}})}
 </script>
 </body></html>
