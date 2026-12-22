@@ -7,3 +7,5 @@ La acción **Actualizar mapa SMN** consulta el [índice CAP](https://ssl.smn.gob
 Para publicar, elegí **GitHub Actions** en **Settings → Pages → Source**, creá la variable de repositorio `PUBLICAR_PAGES` con valor `true` y ejecutá el workflow. Si GitHub crea el entorno `github-pages`, habilitá el despliegue desde la rama por defecto. Pages sirve únicamente la carpeta `site/`. El visitante abre el sitio desde el navegador.
 
 Pruebas del lector con Python 3.11+ y sin dependencias externas: `python -m unittest discover -s tests`.
+
+Screenshots: 2026-12-21 · `e611b6e` · [Capturas del mapa publicado](screenshots/).
