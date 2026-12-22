@@ -12,4 +12,4 @@ Para publicar, elegí **GitHub Actions** en **Settings → Pages → Source**, c
 
 Pruebas del lector con Python 3.11+ y sin dependencias externas: `python -m unittest discover -s tests`.
 
-Screenshots: 2026-12-21 · `97b699e` · [Capturas del mapa publicado](screenshots/).
+Screenshots: 2026-12-21 · `1fbf256` · [Capturas del mapa publicado](screenshots/).
