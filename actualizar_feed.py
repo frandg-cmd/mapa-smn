@@ -38,12 +38,16 @@ class CAPIndex(HTMLParser):
         self.links = set()
         self.in_title = False
         self.title = ''
+        self.anchor_count = 0
 
     def handle_starttag(self, tag, attrs):
         if tag == 'title':
             self.in_title = True
         if tag == 'a':
+            self.anchor_count += 1
             url = urljoin(INDEX, dict(attrs).get('href') or '')
+            if url.startswith('http://ssl.smn.gob.ar/'):
+                url = 'https' + url[4:]
             if CAP_URL.fullmatch(url) and url != RSS:
                 self.links.add(url)
 
@@ -59,8 +63,12 @@ class CAPIndex(HTMLParser):
 def index_links(data):
     page = CAPIndex()
     page.feed(data.decode('utf-8', errors='replace'))
-    if 'rss cap smn' not in page.title.strip().lower() or not page.links:
-        raise ValueError('Índice CAP vacío o irreconocible')
+    if not page.links:
+        title = ' '.join(page.title.split())[:100] or 'sin título'
+        raise ValueError(
+            f'Índice CAP sin enlaces verificables ({len(data)} bytes, '
+            f'{page.anchor_count} enlaces HTML, título: {title})'
+        )
     return page.links
 
 
