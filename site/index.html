@@ -12,6 +12,7 @@ header{display:flex;align-items:end;justify-content:space-between;gap:16px;flex-
 .buscar-zona{margin:0 0 16px}.buscar-zona label{display:block;font-size:.87rem;font-weight:750;margin-bottom:4px}.buscar-zona input{flex:1 1 220px;min-width:0;min-height:44px;padding:8px 12px;border:1px solid #aebfb6;border-radius:8px;font:inherit;color:inherit}.buscar-zona input:focus-visible{outline:3px solid #0867b7;outline-offset:2px}.resultados-zona{margin-top:8px}.resultados-zona[hidden],.buscar-zona p:empty{display:none}.buscar-zona p{margin:8px 0 0}.zonas{padding-bottom:12px;margin-bottom:16px;border-bottom:1px solid #c7d5cf}.zonas ul{padding:0;margin:8px 0 0;list-style:none}.zonas li{padding:8px 0;border-top:1px solid #e2eae4}.zonas li p{margin:4px 0 0}.zona-activa{color:#703700;font-weight:750}.zona-nombre,.zona-quitar{border:0;background:none;color:#185648;font:inherit;text-decoration:underline;text-align:left;cursor:pointer;padding:4px 0}.zona-quitar{font-size:.82rem;margin-left:12px}.accion-zona{margin-top:8px;padding:8px 12px;min-height:44px;border:1px solid #17493d;border-radius:8px;background:#17493d;color:#fff;font:inherit;font-weight:650;cursor:pointer}.accion-zona[aria-pressed=true]{background:#fff;color:#17493d}.leaflet-popup-content details{margin-top:8px}.leaflet-popup-content summary{color:#185648;cursor:pointer}button:disabled{opacity:.6;cursor:wait}
 .resumen-boletin,.alert .resumen-boletin{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px}.reloj,.alert .reloj{width:64px;height:64px;display:grid;align-content:center;justify-items:center;position:relative;line-height:1.15;font-size:.82rem;text-align:center;font-variant-numeric:tabular-nums}.reloj::before{content:'';position:absolute;inset:0;border-radius:50%;background:repeating-conic-gradient(transparent 0deg 34deg,#fff 34deg 36deg),conic-gradient(var(--accent,#b07306) var(--restante,0%),#dce5df 0);mask:radial-gradient(farthest-side,transparent calc(100% - 7px),#000 calc(100% - 6px))}.reloj strong,.reloj small{display:block}.reloj small{font-size:.67rem}.xml-lista{margin:8px 0 12px}.xml-lista summary{color:#185648;cursor:pointer}.xml-lista ul{padding-left:18px;font-size:.83rem}.xml-lista li+li{margin-top:6px}.poligono-oculto{margin-left:8px}.notificaciones{margin-top:8px}.notificaciones button{padding:6px 8px;min-height:36px;font-size:.82rem}.notificaciones[hidden],#estado-notificacion:empty{display:none}
 .popup-acciones{display:flex;gap:6px;margin-top:8px}.popup-acciones:empty{display:none}.popup-acciones .accion-zona{flex:1;line-height:1.2;padding:6px 8px;margin-top:0}
+.ver-poligono{display:flex;align-items:flex-start;gap:6px;color:#17493d;font-size:.83rem;font-weight:650;padding:5px 0}.ver-poligono input{accent-color:#17493d;margin:4px 0 0}.popup-acciones .ver-poligono{flex:1;align-self:center}.ayuda-poligonos{margin:6px 0}.icono-cargando{font-weight:400}
 .preferencias-avisos{border:0;padding:0;margin:8px 0 0;display:grid;gap:4px;font-size:.82rem}.preferencias-avisos[hidden]{display:none}.preferencias-avisos legend{font-weight:700;margin-bottom:4px}.preferencias-avisos label{display:flex;align-items:center;gap:4px}.preferencias-avisos input{accent-color:#17493d}.prioridad-actual{font-size:.77rem;color:#17493d;font-weight:750}.iconos-clima{display:flex;gap:3px;align-items:center;pointer-events:none}.iconos-clima img{display:block;width:25px;height:25px}.marca-clima .iconos-clima{padding:3px 5px;border:1px solid #9eb0a6;border-radius:8px;background:#fff;box-shadow:0 1px 4px #15393436}.alert .iconos-clima{display:flex;margin-top:4px}
 @media(max-width:730px){main{padding:12px}.grid{grid-template-columns:1fr}.panel{max-height:none}#map{height:53vh;min-height:335px}header{margin-bottom:12px}}
 </style></head>
@@ -21,10 +22,11 @@ header{display:flex;align-items:end;justify-content:space-between;gap:16px;flex-
 <div class="buscar-zona">
 <form id="buscar-zona"><label for="nombre-zona">Buscá un barrio o localidad</label><div class="toolbar"><input id="nombre-zona" type="search" minlength="2" maxlength="100" required autocomplete="off" placeholder="Ej. Palermo, Morón"><button type="submit">Buscar</button><button id="ubicacion" type="button">Mi ubicación</button></div></form>
 <p id="estado-busqueda" class="update" role="status"></p><div id="resultados-zona" class="toolbar resultados-zona" hidden></div><p id="estado-ubicacion" class="update" role="status"></p><p id="aviso-zonas" class="warn" role="status"></p>
+<p class="update"><a href="#titulo-boletines">Elegir polígonos para ver</a></p>
 </div>
 <div class="grid"><div class="mapbox"><div id="map" aria-label="Mapa de polígonos de alerta"></div>
 <div class="legend"><span><i class="mark" style="background:#f4bc32"></i>Amarilla</span><span><i class="mark" style="background:#ef8a3a"></i>Naranja</span><span><i class="mark" style="background:#d4454d"></i>Roja</span><span>Trazo discontinuo · futura</span></div></div>
-<aside class="panel"><section class="zonas" aria-labelledby="titulo-zonas"><h2 id="titulo-zonas">Mis alertas</h2><p id="estado-zonas" class="update" role="status">Tocá una zona del mapa para habilitar una alerta.</p><ul id="zonas-guardadas"></ul><div id="ui-notificaciones" class="toolbar notificaciones" hidden><button id="notificaciones" type="button">Activar notificaciones de Chrome</button></div><fieldset id="preferencias-avisos" class="preferencias-avisos" hidden><legend>Qué notificar</legend><label><input type="checkbox" name="granizo">Granizo</label><label><input type="checkbox" name="tormentas">Otras tormentas</label><label><input type="checkbox" name="inicio">Inicio de vigencia</label><label><input type="checkbox" name="fin">Fin de vigencia</label></fieldset><p id="estado-notificacion" class="update" role="status"></p></section><h2>Boletines</h2><p id="stamp" class="update" aria-live="polite">Conectando al feed…</p><p id="warn" class="warn" role="status" hidden></p><details class="xml-lista"><summary>XML oficiales del Gran Buenos Aires</summary><ul id="xml-gba"></ul></details><div id="list"></div></aside></div>
+<aside class="panel"><section class="zonas" aria-labelledby="titulo-zonas"><h2 id="titulo-zonas">Mis alertas</h2><p id="estado-zonas" class="update" role="status">Tocá una zona del mapa para habilitar una alerta.</p><ul id="zonas-guardadas"></ul><div id="ui-notificaciones" class="toolbar notificaciones" hidden><button id="notificaciones" type="button">Activar notificaciones de Chrome</button></div><fieldset id="preferencias-avisos" class="preferencias-avisos" hidden><legend>Qué notificar</legend><label><input type="checkbox" name="granizo">Granizo</label><label><input type="checkbox" name="tormentas">Otras tormentas</label><label><input type="checkbox" name="inicio">Inicio de vigencia</label><label><input type="checkbox" name="fin">Fin de vigencia</label></fieldset><p id="estado-notificacion" class="update" role="status"></p></section><h2 id="titulo-boletines">Boletines</h2><p id="stamp" class="update" aria-live="polite">Conectando al feed…</p><p id="warn" class="warn" role="status" hidden></p><p class="update ayuda-poligonos">Marcá «Ver polígono» para cargarlo en el mapa y revisarlo en tus alertas.</p><details class="xml-lista"><summary>XML oficiales del Gran Buenos Aires</summary><ul id="xml-gba"></ul></details><div id="list"></div></aside></div>
 <footer>Horario de Argentina · Mi ubicación cada 5 min · Otras zonas cada 10 min · La publicación del SMN puede demorarse. · <a href="https://ssl.smn.gob.ar/CAP/AR.php" target="_blank" rel="noopener">Feed oficial del SMN</a></footer>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -43,13 +45,15 @@ const officialXML=/^https:\/\/ssl\.smn\.gob\.ar\/feeds\/CAP\/(?:xml_generados|av
 const initialBounds=cobertura?.limites||[[-35.01,-58.90],[-34.00,-58.01]];
 let map=null, layer=null, mode='hail', data=null, pending=false, offline=false;
 const keyZonas='mapa-smn-zonas';
-const keyPoligonos='mapa-smn-poligonos-ocultos';
+const keyPoligonos='mapa-smn-poligonos-elegidos';
 const cadaUbicacion=5*60*1000,cadaOtras=10*60*1000;
 let activeUrl=null, nextRender=null, rendered=null, popup=null, seleccion=null;
 let zonas=leerZonas(), filas=[], feedActual=false, guardadoTemporal=false, busqueda=null;
 let ubicacionActual=null, otrasFilas=[], ultimaOtras=0, proximaConsulta=null, siguiendoUbicacion=false;
 const seguimientos=new Map();
-const ocultos=new Set(leerLista(keyPoligonos).filter(id=>typeof id==='string'));
+const idFigura=/^[a-f0-9]{64}$/;
+const elegidos=new Set(leerLista(keyPoligonos).filter(id=>idFigura.test(id)));
+const geometrias=new Map(), cargando=new Map(), erroresFiguras=new Set();
 if(L&&!archivoLocal){
   map=L.map('map',{scrollWheelZoom:false}).fitBounds(initialBounds,{padding:[8,8],maxZoom:11});
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{
@@ -91,14 +95,20 @@ function enRecorte(punto){
 }
 function boletinesEn(zona,origen=filas){
  const ahora=Date.now();
- return origen.filter(a=>Date.parse(a.expires)>ahora&&(mode==='all'||a.hail)&&a.polygons.some(p=>contiene(p,zona)));
+ return origen.filter(a=>Date.parse(a.expires)>ahora&&(mode==='all'||a.hail)&&cubrePunto(a,zona));
 }
 function zonasVigiladas(){
  return zonas.map(z=>z.id==='ubicacion'&&ubicacionActual?ubicacionActual:z)
   .sort((a,b)=>Number(b.id==='ubicacion')-Number(a.id==='ubicacion'));
 }
 function cubreUbicacion(a){
- return ubicacionActual&&a.polygons.some(p=>contiene(p,ubicacionActual));
+ return ubicacionActual&&cubrePunto(a,ubicacionActual);
+}
+function cubrePunto(a,punto){
+ return a.figuras.some(figura=>cubreFigura(figura,punto));
+}
+function cubreFigura(figura,punto){
+ return geometrias.has(figura.id)&&contiene(geometrias.get(figura.id),punto);
 }
 function estadoZona(zona,origen=filas){
  if(!feedActual)return {texto:'Sin datos actualizados para confirmar alertas',vigente:false};
@@ -140,11 +150,15 @@ function notificarZonas(){
   const fuente=zona.id==='ubicacion'?(data?.items||[]):otrasFilas;
   for(const a of fuente){
    const fen=a.hail?'granizo':/torment/i.test(`${a.event} ${a.headline}`)?'tormentas':null;
-   if(!fen||!notificaciones.seleccionada(fen)||!a.polygons.some(p=>contiene(p,zona)))continue;
+   if(!fen||!notificaciones.seleccionada(fen))continue;
+   const figuras=a.figuras.filter(figura=>cubreFigura(figura,zona));
+   if(!figuras.length)continue;
    const id=`${a.identifier||a.url}|${a.onset}`;
    const registro=coincidencias.get(id)||{fen,titulo:detalleBoletin(a).titulo,
-    inicio:Date.parse(a.onset),fin:Date.parse(a.expires),zonas:new Map()};
-   registro.zonas.set(zona.id,zona.nombre);coincidencias.set(id,registro);
+    inicio:Date.parse(a.onset),fin:Date.parse(a.expires),zonas:new Map(),figuras:new Set()};
+   registro.zonas.set(zona.id,zona.nombre);
+   for(const figura of figuras)registro.figuras.add(figura.id);
+   coincidencias.set(id,registro);
   }
  }
  const emitir=(id,registro,etapa,caduca)=>{
@@ -154,6 +168,7 @@ function notificarZonas(){
    .catch(()=>$('estado-notificacion').textContent='Chrome no pudo mostrar la notificación. Revisá los avisos en Mis alertas.');
  };
  for(const [id,registro] of seguimientos){
+  if(![...registro.figuras].some(figura=>elegidos.has(figura))){seguimientos.delete(id);continue}
   const actual=coincidencias.get(id);
   if(registro.fin>ahora){if(!actual&&feedActual)seguimientos.delete(id);continue}
   if(actual?.fin>ahora)continue;
@@ -199,6 +214,9 @@ function detalleBoletin(a){
 function enlaceXML(a){
  const link=el('a','Abrir XML oficial');link.href=a.url;link.target='_blank';link.rel='noopener';return link;
 }
+function etiquetaZonas(nombres){
+ return nombres.slice(0,3).join(' · ')+(nombres.length>3?` y ${nombres.length-3} más`:'');
+}
 function iconosClima(a){
  const texto=`${a.event||''} ${a.headline||''} ${a.description||''}`
   .normalize('NFD').replace(/\p{Diacritic}/gu,'').toLowerCase();
@@ -242,36 +260,63 @@ function actualizarRelojes(){
  const ahora=Date.now();
  for(const elemento of document.querySelectorAll('.reloj'))actualizarReloj(elemento,ahora);
 }
-function idPoligono(a,p){return `${a.url}|${a.onset}|${JSON.stringify(p)}`}
-function botonPoligono(a,p,enPopup,numero){
- const id=idPoligono(a,p),estabaOculto=ocultos.has(id);
- const texto=estabaOculto?'Mostrar polígono':'Ocultar polígono';
- const boton=el('button',numero?`${texto} ${numero}`:texto);
- boton.className=enPopup?'accion-zona accion-poligono':'zona-nombre poligono-oculto';
- boton.setAttribute('aria-pressed',String(!estabaOculto));
- boton.onclick=evento=>{
-  evento.stopPropagation();
-  if(estabaOculto)ocultos.delete(id);else ocultos.add(id);
-  try{localStorage.setItem(keyPoligonos,JSON.stringify([...ocultos]))}catch{}
-  rendered=null;render();
-  if(enPopup)popup.getElement()?.querySelector('.accion-poligono')?.focus();
- };
- return boton;
+function sincronizarFiguras(){
+ const ahora=Date.now();
+ const activas=new Set((data?.items||[]).filter(a=>Date.parse(a.expires)>ahora)
+  .flatMap(a=>a.figuras.map(f=>f.id)).filter(id=>elegidos.has(id)));
+ for(const [id,control] of cargando){if(!activas.has(id)){control.abort();cargando.delete(id)}}
+ for(const id of geometrias.keys())if(!activas.has(id))geometrias.delete(id);
+ for(const id of erroresFiguras)if(!activas.has(id))erroresFiguras.delete(id);
+ for(const id of activas){
+  if(geometrias.has(id)||cargando.has(id))continue;
+  const control=new AbortController();cargando.set(id,control);erroresFiguras.delete(id);
+  fetch(`./poligonos/${id}.json`,{signal:AbortSignal.any([control.signal,AbortSignal.timeout(8000)])})
+   .then(respuesta=>{if(!respuesta.ok)throw Error('Polígono no disponible');return respuesta.json()})
+   .then(poligono=>{
+    if(!Array.isArray(poligono)||poligono.length<4||!poligono.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)))throw Error('Geometría inválida');
+    if(!control.signal.aborted&&elegidos.has(id))geometrias.set(id,poligono);
+   }).catch(()=>{if(!control.signal.aborted)erroresFiguras.add(id)})
+   .finally(()=>{
+    if(cargando.get(id)!==control)return;
+    cargando.delete(id);rendered=null;render();
+   });
+ }
 }
-function abrirZona(punto,{centrar=false,poligono=null,boletin=null}={}){
+function controlPoligono(figura,indice,enPopup=false){
+ const nombre=etiquetaZonas(figura.zonas)||`Polígono ${indice+1}`;
+ const label=el('label');label.className='ver-poligono';label.title=figura.zonas.join(' · ');
+ const control=el('input');control.type='checkbox';control.checked=elegidos.has(figura.id);control.dataset.figura=figura.id;
+ const texto=el('span',enPopup?'Ver polígono':`Ver polígono · ${nombre}`);
+ if(cargando.has(figura.id)||erroresFiguras.has(figura.id)){
+  const estado=el('span',cargando.has(figura.id)?' · Cargando…':' · No se pudo cargar');
+  estado.className='icono-cargando';texto.append(estado);
+ }
+ control.onclick=evento=>evento.stopPropagation();
+ control.onchange=()=>{
+  if(control.checked)elegidos.add(figura.id);else elegidos.delete(figura.id);
+  try{localStorage.setItem(keyPoligonos,JSON.stringify([...elegidos]))}catch{}
+  sincronizarFiguras();rendered=null;render();
+  (enPopup?popup.getElement():$('list'))?.querySelector(`input[data-figura="${figura.id}"]`)?.focus();
+ };
+ label.append(control,texto);return label;
+}
+function abrirZona(punto,{centrar=false,figura=null,boletin=null}={}){
  if(!map)return;
- seleccion={punto,poligono,boletin};
+ seleccion={punto,figura,boletin};
  if(centrar)map.setView([punto.lat,punto.lng],Math.max(11,map.getZoom()));
  popup.setLatLng([punto.lat,punto.lng]);
  actualizarPopup();
  popup.openOn(map);
 }
 function actualizarPopup(){
- const {punto,poligono,boletin}=seleccion;
+ const {punto,figura:seleccionada,boletin}=seleccion;
  const cubren=boletinesEn(punto), a=cubren.find(item=>item.url===boletin?.url)||cubren[0];
+ const figura=seleccionada||a?.figuras.find(f=>cubreFigura(f,punto));
+ const poligono=figura&&geometrias.get(figura.id);
+ const nombres=figura?.zonas||[];
  const guardada=zonas.find(z=>z.id===punto.id&&(z.id!=='ubicacion'||punto===ubicacionActual||map.distance([punto.lat,punto.lng],[z.lat,z.lng])<100))||
   (poligono&&zonas.find(z=>z.id.startsWith('mapa:')&&contiene(poligono,z)));
- const zona=guardada||punto, pop=el('div');
+ const zona=guardada||(nombres.length&&punto.id.startsWith('mapa:')?{...punto,nombre:etiquetaZonas(nombres)}:punto), pop=el('div');
  pop.append(el('strong',zona.nombre));
  if(a){
   const {titulo,vigencia,color}=detalleBoletin(a);
@@ -291,10 +336,9 @@ function actualizarPopup(){
   acciones.append(boton);
  }
  if(a){
-  const figura=a.polygons.find(p=>poligono&&JSON.stringify(p)===JSON.stringify(poligono))||a.polygons.find(p=>contiene(p,punto));
-  if(figura)acciones.append(botonPoligono(a,figura,true));
-  if(a.area||a.description){
+  if(nombres.length||a.area||a.description){
    const detalle=el('details');detalle.append(el('summary','Detalle del boletín'));
+   if(nombres.length)detalle.append(el('p',`En el GBA · ${nombres.join(' · ')}`));
    if(a.area)detalle.append(el('p',a.area));
    if(a.description)detalle.append(el('p',a.description));
    detalle.ontoggle=()=>popup.update();
@@ -302,6 +346,7 @@ function actualizarPopup(){
   }
   const oficial=el('p');oficial.append(enlaceXML(a));pop.append(oficial);
  }
+ if(figura)acciones.append(controlPoligono(figura,0,true));
  popup.setContent(pop);
 }
 function render(){
@@ -347,28 +392,33 @@ function render(){
   const resumen=el('span'),texto=el('span');resumen.className='resumen-boletin';
   if(cubreUbicacion(a)){const tag=el('span','Cubre mi ubicación');tag.className='prioridad-actual';texto.append(tag)}
   texto.append(el('strong',titulo),el('span',vigencia),el('span',a.headline||a.event));
+  const nombres=[...new Set(a.figuras.flatMap(figura=>figura.zonas))];
+  if(nombres.length){const zona=el('span',etiquetaZonas(nombres));zona.title=nombres.join(' · ');texto.append(zona)}
   texto.append(iconosClima(a));
   resumen.append(texto,reloj(a,color));card.append(resumen);entry.append(card);list.append(entry);
   const xml=enlaceXML(a);xml.className='xml';entry.append(xml);
-  const shapes=map?a.polygons.map(poligono=>L.polygon(poligono.map(([x,y])=>[y,x]),{
-   color,fillColor:level==='moderate'?'#ffd24d':color,fillOpacity:futura?.20:.32,weight:3,
-   dashArray:futura?'7 6':null,bubblingMouseEvents:false
-  }).on('click',({latlng})=>{
-   const punto=contiene(poligono,latlng)?latlng:puntoInterior(poligono);
-   abrirZona(puntoDelMapa(punto),{poligono,boletin:a});
-  })):[];
-  shapes.forEach((shape,i)=>{
-   const poligono=a.polygons[i];
-   if(ocultos.has(idPoligono(a,poligono)))entry.append(botonPoligono(a,poligono,false,shapes.length>1?i+1:null));
-   else {shape.addTo(layer);marcarFenomenos(a,poligono)}
+  const shapes=[];
+  a.figuras.forEach((figura,i)=>{
+   entry.append(controlPoligono(figura,i));
+   const poligono=geometrias.get(figura.id);
+   if(!map||!poligono)return;
+   const shape=L.polygon(poligono.map(([x,y])=>[y,x]),{
+    color,fillColor:level==='moderate'?'#ffd24d':color,fillOpacity:futura?.20:.32,weight:3,
+    dashArray:futura?'7 6':null,bubblingMouseEvents:false
+   }).addTo(layer).on('click',({latlng})=>{
+    const punto=contiene(poligono,latlng)?latlng:puntoInterior(poligono);
+    abrirZona(puntoDelMapa(punto),{figura,boletin:a});
+   });
+   shapes.push({shape,figura,poligono});marcarFenomenos(a,poligono);
   });
   card.onclick=()=>{
    activeUrl=a.url;list.querySelectorAll('button').forEach(b=>b.setAttribute('aria-current',String(b===card)));
    if(!map){window.open(a.url,'_blank','noopener');return}
-   const bounds=L.latLngBounds(shapes.flatMap(shape=>[shape.getBounds().getSouthWest(),shape.getBounds().getNorthEast()]));
+   if(!shapes.length){entry.querySelector('input')?.focus();return}
+   const bounds=L.latLngBounds(shapes.flatMap(({shape})=>[shape.getBounds().getSouthWest(),shape.getBounds().getNorthEast()]));
    map.fitBounds(bounds,{padding:[24,24],maxZoom:13});
-   const poligono=a.polygons[0];
-   abrirZona(puntoDelMapa(puntoInterior(poligono)),{poligono,boletin:a});
+   const {figura,poligono}=shapes[0];
+   abrirZona(puntoDelMapa(puntoInterior(poligono)),{figura,boletin:a});
   };
  }
 }
@@ -384,7 +434,7 @@ async function refresh(manual=false){
  if(pending||archivoLocal)return;
  pending=true;
  try{
-  const url=new URL('./feed.json', location.href);
+  const url=new URL('./catalogo.json', location.href);
   url.searchParams.set('t',String(Math.floor(Date.now()/45000)));
   const response=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(8500)});
   if(!response.ok)throw Error('HTTP '+response.status);
@@ -392,10 +442,11 @@ async function refresh(manual=false){
   if(!Array.isArray(feed.items)||typeof feed.stale!=='boolean'||
    !(feed.fetched_at===null||Number.isFinite(Date.parse(feed.fetched_at)))||
    !feed.items.every(a=>officialXML.test(a?.url)&&Number.isFinite(Date.parse(a.onset))&&
-    Number.isFinite(Date.parse(a.expires))&&typeof a.severity==='string'&&Array.isArray(a.polygons)&&
-    a.polygons.length&&a.polygons.every(p=>Array.isArray(p)&&p.length>=4&&
-     p.every(pair=>Array.isArray(pair)&&pair.length===2&&pair.every(Number.isFinite)))))throw Error('Feed inválido');
+    Number.isFinite(Date.parse(a.expires))&&typeof a.severity==='string'&&Array.isArray(a.figuras)&&
+    a.figuras.length&&a.figuras.every(f=>typeof f?.id==='string'&&idFigura.test(f.id)&&
+     Array.isArray(f.zonas)&&f.zonas.every(nombre=>typeof nombre==='string'))))throw Error('Feed inválido');
   data=feed;
+  sincronizarFiguras();
   const ahora=Date.now();
   if(manual||ahora-ultimaOtras>=cadaOtras-1000){otrasFilas=feed.items;ultimaOtras=ahora}
   offline=false;

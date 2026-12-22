@@ -6,7 +6,7 @@ La región sigue la [definición del INDEC](https://biblioteca.indec.gob.ar/base
 
 La acción **Actualizar mapa SMN** intenta leer el [índice CAP](https://ssl.smn.gob.ar/CAP/AR.php) y el [RSS de avisos](https://ssl.smn.gob.ar/feeds/CAP/avisocortoplazo/rss_acpCAP.xml) cada cinco minutos. GitHub Actions puede demorar o saltear ejecuciones. La cola compartida prioriza XML locales ya identificados y avisos a corto plazo, reutiliza los XML recientes y admite hasta 150 consultas propias en diez minutos. Ante un HTTP 429 se detiene y respeta `Retry-After`, o espera diez minutos si el SMN no lo indica. La última respuesta completa se conserva cuando quedan consultas pendientes o falla el origen.
 
-El navegador prioriza **Mi ubicación** cada cinco minutos y revisa las otras zonas cada diez minutos. Descarga el JSON publicado una sola vez por turno, sin enviar la ubicación al servidor. Cada boletín retira su polígono al vencer y muestra iconos para los fenómenos que menciona.
+El navegador prioriza **Mi ubicación** cada cinco minutos y revisa las otras zonas cada diez minutos. Descarga un catálogo de nombres por turno, sin enviar la ubicación al servidor. Solo descarga y usa las geometrías marcadas en **Ver polígono**. La cola compartida sigue usando el índice y los XML del SMN para armar ese catálogo. Al vencer un boletín, el mapa retira su polígono.
 
 Para publicar, elegí **GitHub Actions** en **Settings → Pages → Source**, creá la variable de repositorio `PUBLICAR_PAGES` con valor `true` y ejecutá el workflow. Si GitHub crea el entorno `github-pages`, habilitá el despliegue desde la rama por defecto. Pages sirve únicamente la carpeta `site/`. El visitante abre el sitio desde el navegador.
 

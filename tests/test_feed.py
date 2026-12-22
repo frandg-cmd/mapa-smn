@@ -1,10 +1,11 @@
 from datetime import datetime, timedelta
+import json
 from pathlib import Path
 import tempfile
 import unittest
 from urllib.error import HTTPError
 
-from actualizar_feed import HOST, INDEX, RSS, document, index_links, intersects, update
+from actualizar_feed import HOST, INDEX, RSS, document, index_links, intersects, publicar_catalogo, update, zonas_del_poligono
 from cola_smn import Aplazado, ColaSMN
 
 
@@ -90,8 +91,22 @@ class FeedTest(unittest.TestCase):
         self.assertFalse(intersects([[-58.13, -34.45], [-58.12, -34.45], [-58.12, -34.44]]))
 
     def test_region_includes_ezeiza_beyond_the_original_extent(self):
-        self.assertTrue(intersects([[-58.535, -34.856], [-58.530, -34.856], [-58.530, -34.850]]))
+        ezeiza = [[-58.535, -34.856], [-58.530, -34.856], [-58.530, -34.850]]
+        self.assertTrue(intersects(ezeiza))
+        self.assertIn('Ezeiza', zonas_del_poligono(ezeiza))
         self.assertFalse(intersects([[-58.925, -34.665], [-58.920, -34.665], [-58.920, -34.660]]))
+
+    def test_polygon_catalog_does_not_include_coordinates(self):
+        feed = update(self.path, replay(self.url, self.xml), lambda: self.start)
+        publicar_catalogo(self.path, feed)
+        catalogo = json.loads(self.path.with_name('catalogo.json').read_text(encoding='utf-8'))
+        for anterior, item in zip(feed['items'], catalogo['items']):
+            self.assertNotIn('polygons', item)
+            self.assertEqual(len(anterior['polygons']), len(item['figuras']))
+            for figura, geometria in zip(item['figuras'], anterior['polygons']):
+                self.assertTrue(figura['zonas'])
+                archivo = self.path.parent / 'poligonos' / f"{figura['id']}.json"
+                self.assertEqual(json.loads(archivo.read_text(encoding='utf-8')), geometria)
 
     def test_queue_resumes_without_downloading_the_same_xml(self):
         second = self.url.replace('.xml', '_extra.xml')

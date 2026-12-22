@@ -1,6 +1,7 @@
 """Lee CAP oficial y actualiza el JSON estático. Requiere Python 3.11+."""
 import argparse
 from datetime import datetime, timezone
+from hashlib import sha256
 from html.parser import HTMLParser
 import json
 from pathlib import Path
@@ -152,19 +153,27 @@ def segments_cross(a, b, c, d):
 GBA_REGIONS = [(bounds(ring), ring[0], edges(ring)) for ring in GBA['poligonos']]
 
 
+def intersects_region(extent, origin, segments, region):
+    region_bounds, first_point, region_segments = region
+    return overlap(extent, region_bounds) and (
+        inside(origin, region_segments) or inside(first_point, segments) or
+        any(segments_cross(a, b, c, d) for a, b in segments for c, d in region_segments)
+    )
+
+
 def intersects(polygon):
     """Intersección del polígono CAP con al menos un límite de CABA o GBA."""
     if not polygon:
         return False
-    extent, segments = bounds(polygon), edges(polygon)
-    for region_bounds, first_point, region_segments in GBA_REGIONS:
-        if not overlap(extent, region_bounds):
-            continue
-        if inside(polygon[0], region_segments) or inside(first_point, segments):
-            return True
-        if any(segments_cross(a, b, c, d) for a, b in segments for c, d in region_segments):
-            return True
-    return False
+    extent, origin, segments = bounds(polygon), polygon[0], edges(polygon)
+    return any(intersects_region(extent, origin, segments, region) for region in GBA_REGIONS)
+
+
+def zonas_del_poligono(polygon):
+    extent, origin, segments = bounds(polygon), polygon[0], edges(polygon)
+    return [zona['nombre'] for zona in GBA['zonas'] if any(
+        intersects_region(extent, origin, segments, GBA_REGIONS[region]) for region in zona['poligonos']
+    )]
 
 
 def document(url, data):
@@ -189,7 +198,7 @@ def document(url, data):
     for info in infos:
         if value(info, 'language').lower().split('-')[0] not in ('', 'es'):
             continue
-        polygons, names = [], []
+        polygons, names, polygon_zones = [], [], []
         for area in info.findall('{*}area'):
             local_polygons = []
             for node in area.findall('{*}polygon'):
@@ -201,10 +210,12 @@ def document(url, data):
                     polygon.append([lon, lat])
                 if len({tuple(point) for point in polygon}) < 3:
                     raise ValueError('Polígono CAP incompleto')
-                if intersects(polygon):
+                zones = zonas_del_poligono(polygon)
+                if zones:
                     if polygon[0] != polygon[-1]:
                         polygon.append(polygon[0])
                     local_polygons.append(polygon)
+                    polygon_zones.append(zones)
             if local_polygons:
                 polygons.extend(local_polygons)
                 names.append(value(area, 'areaDesc'))
@@ -218,7 +229,7 @@ def document(url, data):
         row.update(
             identifier=meta['identifier'], sent=date(meta['sent']).isoformat(),
             onset=start.isoformat(), expires=end.isoformat(),
-            url=url, polygons=polygons, area=', '.join(filter(None, names)),
+            url=url, polygons=polygons, zonas_poligonos=polygon_zones, area=', '.join(filter(None, names)),
             category='acp' if '/avisocortoplazo/' in url else 'alerta',
             hail=bool(re.search(r'\bgranizo\b', row['headline'] + ' ' + row['description'], re.I)),
         )
@@ -287,11 +298,14 @@ def update(path, download=request, clock=lambda: datetime.now(timezone.utc), *, 
         if aplazado:
             print(aplazado, flush=True)
         feed = {**previous, 'stale': True, 'error': aplazado or 'Consulta incompleta al SMN'}
-        if feed == previous:
-            return feed
     else:
         feed = {'fetched_at': moment.isoformat(),
                 'stale': False, 'error': None, 'items': items}
+    feed['items'] = [a if 'zonas_poligonos' in a else {
+        **a, 'zonas_poligonos': [zonas_del_poligono(p) for p in a['polygons']]
+    } for a in feed['items']]
+    if feed == previous:
+        return feed
     path.parent.mkdir(parents=True, exist_ok=True)
     temp = path.with_suffix('.tmp')
     temp.write_text(json.dumps(feed, ensure_ascii=False, separators=(',', ':')) + '\n', encoding='utf-8')
@@ -300,9 +314,33 @@ def update(path, download=request, clock=lambda: datetime.now(timezone.utc), *, 
     return feed
 
 
+def publicar_catalogo(path, feed):
+    """Publica los nombres sin geometrías y deja cada figura en su propio archivo."""
+    carpeta = path.parent / 'poligonos'
+    carpeta.mkdir(parents=True, exist_ok=True)
+    catalogo = []
+    for item in feed['items']:
+        figuras = []
+        for polygon, nombres in zip(item['polygons'], item['zonas_poligonos']):
+            forma = json.dumps(polygon, separators=(',', ':'))
+            identificador = sha256(forma.encode()).hexdigest()
+            archivo = carpeta / f'{identificador}.json'
+            if not archivo.exists():
+                archivo.write_text(forma + '\n', encoding='utf-8')
+            figuras.append({'id': identificador, 'zonas': nombres})
+        meta = {clave: valor for clave, valor in item.items() if clave not in ('polygons', 'zonas_poligonos')}
+        catalogo.append({**meta, 'figuras': figuras})
+    destino = path.parent / 'catalogo.json'
+    temp = destino.with_suffix('.tmp')
+    temp.write_text(json.dumps({**feed, 'items': catalogo}, ensure_ascii=False, separators=(',', ':')) + '\n', encoding='utf-8')
+    temp.replace(destino)
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, default=Path('site/feed.json'))
     parser.add_argument('--cola', type=Path, default=Path('cola-smn.json'))
     args = parser.parse_args()
-    update(args.output, cola=ColaSMN(args.cola, lambda: datetime.now(timezone.utc)))
+    feed = update(args.output, cola=ColaSMN(args.cola, lambda: datetime.now(timezone.utc)))
+    if args.output.name == 'feed.json':
+        publicar_catalogo(args.output, feed)
