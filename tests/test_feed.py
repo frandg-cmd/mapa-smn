@@ -39,7 +39,8 @@ class FeedTest(unittest.TestCase):
 
     def test_index_accepts_rss_alert_links(self):
         xml = (f'<rss><channel><title>Servicio Meteorologico Nacional</title>'
-               f'<item><title>Tormentas</title><link>{self.url}</link></item></channel></rss>')
+               f'<item><title>Tormentas</title><link>{self.url}?format=xml</link></item>'
+               '<item><link>https://www.smn.gob.ar/</link></item></channel></rss>')
         self.assertEqual(index_links(xml.encode()), {self.url})
 
     def test_real_local_bulletin(self):
