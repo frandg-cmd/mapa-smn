@@ -25,14 +25,14 @@ header{display:flex;align-items:end;justify-content:space-between;gap:16px;flex-
 <p class="update"><a href="#titulo-boletines">Elegir polígonos para ver</a></p>
 </div>
 <div class="grid"><div class="mapbox"><div id="map" aria-label="Mapa de polígonos de alerta"></div>
-<div class="legend"><span><i class="mark" style="background:#f4bc32"></i>Amarilla</span><span><i class="mark" style="background:#ef8a3a"></i>Naranja</span><span><i class="mark" style="background:#d4454d"></i>Roja</span><span>Trazo discontinuo · futura</span></div></div>
+<div class="legend"><span><i class="mark" style="background:#f4bc32"></i>Amarilla</span><span><i class="mark" style="background:#ef8a3a"></i>Naranja</span><span><i class="mark" style="background:#d4454d"></i>Roja</span><span>Trazo discontinuo · futura</span><span id="leyenda-contorno" hidden><i class="mark" style="background:#deecfb;border:2px dashed #2166b0"></i>Contorno de seguimiento</span></div></div>
 <aside class="panel"><section class="zonas" aria-labelledby="titulo-zonas"><h2 id="titulo-zonas">Mis alertas</h2><p id="estado-zonas" class="update" role="status">Tocá una zona del mapa para habilitar una alerta.</p><ul id="zonas-guardadas"></ul><div id="ui-notificaciones" class="toolbar notificaciones" hidden><button id="notificaciones" type="button">Activar notificaciones de Chrome</button></div><fieldset id="preferencias-avisos" class="preferencias-avisos" hidden><legend>Qué notificar</legend><label><input type="checkbox" name="granizo">Granizo</label><label><input type="checkbox" name="tormentas">Otras tormentas</label><label><input type="checkbox" name="inicio">Inicio de vigencia</label><label><input type="checkbox" name="fin">Fin de vigencia</label></fieldset><p id="estado-notificacion" class="update" role="status"></p></section><h2 id="titulo-boletines">Boletines</h2><p id="stamp" class="update" aria-live="polite">Conectando al feed…</p><p id="warn" class="warn" role="status" hidden></p><p class="update ayuda-poligonos">Marcá «Ver polígono» para cargarlo en el mapa y revisarlo en tus alertas.</p><details class="xml-lista"><summary>XML oficiales del Gran Buenos Aires</summary><ul id="xml-gba"></ul></details><div id="list"></div></aside></div>
 <footer>Horario de Argentina · Mi ubicación cada 5 min · Otras zonas cada 10 min · La publicación del SMN puede demorarse. · <a href="https://ssl.smn.gob.ar/CAP/AR.php" target="_blank" rel="noopener">Feed oficial del SMN</a></footer>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
 <script type="module">
 const archivoLocal=location.protocol==='file:';
-const {buscarLocalidades, contiene, puntoInterior}=archivoLocal?{}:await import('./zonas.js');
+const {buscarLocalidades, contiene, puntoInterior, limitesFigura, cruzanLimites, seCruzan}=archivoLocal?{}:await import('./zonas.js');
 const notificaciones=archivoLocal?null:await import('./avisos.js');
 const cobertura=archivoLocal?null:await fetch('./gba.json',{signal:AbortSignal.timeout(5000)})
  .then(r=>r.ok?r.json():null).catch(()=>null);
@@ -43,7 +43,7 @@ const fmt=new Intl.DateTimeFormat('es-AR',{timeZone:'America/Argentina/Buenos_Ai
 const maxAge=30*60*1000;
 const officialXML=/^https:\/\/ssl\.smn\.gob\.ar\/feeds\/CAP\/(?:xml_generados|avisocortoplazo)\/[a-z0-9_.-]+\.xml$/i;
 const initialBounds=cobertura?.limites||[[-35.01,-58.90],[-34.00,-58.01]];
-let map=null, layer=null, mode='hail', data=null, pending=false, offline=false;
+let map=null, layer=null, contornos=null, mode='hail', data=null, pending=false, offline=false;
 const keyZonas='mapa-smn-zonas';
 const keyPoligonos='mapa-smn-poligonos-elegidos';
 const cadaUbicacion=5*60*1000,cadaOtras=10*60*1000;
@@ -61,8 +61,12 @@ if(L&&!archivoLocal){
     maxZoom:19
   }).addTo(map);
   layer=L.layerGroup().addTo(map);
+  const pane=map.createPane('contornosVigilados');pane.style.zIndex=390;pane.style.pointerEvents='none';
+  contornos=L.layerGroup().addTo(map);
   popup=L.popup({minWidth:245,maxWidth:290,maxHeight:240});
+  map.on('popupclose',()=>{seleccion=null;dibujarContornos()});
   map.on('click', ({latlng})=>abrirZona(puntoDelMapa(latlng)));
+  dibujarContornos();
 }else{
   $('map').textContent=archivoLocal?'Abrí este mapa desde su dirección en GitHub Pages.':'El mapa base no se pudo cargar. Los boletines siguen disponibles en la lista.';
   for(const element of $('buscar-zona').elements)element.disabled=true;
@@ -77,15 +81,43 @@ function leerLista(key){
 }
 function leerZonas(){
  return leerLista(keyZonas).filter(z=>typeof z?.id==='string'&&typeof z.nombre==='string'&&
-  Number.isFinite(z.lat)&&Number.isFinite(z.lng));
+  Number.isFinite(z.lat)&&Number.isFinite(z.lng)&&
+  (!z.contorno||(Array.isArray(z.contorno)&&z.contorno.length&&z.contorno.every(figuraValida))));
+}
+function figuraValida(poligono){
+ return Array.isArray(poligono)&&poligono.length>=4&&poligono.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite));
 }
 function cambiarZona(zona,habilitar){
  zonas=zonas.filter(z=>z.id!==zona.id);
- if(habilitar)zonas.push({id:zona.id,nombre:zona.nombre,lat:zona.lat,lng:zona.lng});
+ if(habilitar)zonas.push(zona);
+ else if(seleccion?.contorno?.id===zona.id)seleccion.vistaContorno=false;
  try{localStorage.setItem(keyZonas,JSON.stringify(zonas));guardadoTemporal=false}
  catch{guardadoTemporal=true}
+ sincronizarFiguras();dibujarContornos();
  mostrarZonas();
  if(map?.hasLayer(popup))actualizarPopup();
+}
+function contornoElegible(punto,figura){
+ if(punto.contorno)return punto;
+ const crear=(id,nombre,contorno)=>({id:`contorno:${id}`,nombre,contorno,lat:punto.lat,lng:punto.lng});
+ const poligono=figura&&geometrias.get(figura.id);
+ if(poligono)return crear(figura.id,etiquetaZonas(figura.zonas)||punto.nombre,[poligono]);
+ for(const zona of cobertura?.zonas||[]){
+  const limites=zona.poligonos.map(i=>cobertura.poligonos[i]);
+  if(limites.some(p=>contiene(p,punto)))return crear(zona.id,zona.nombre,limites);
+ }
+ return null;
+}
+function dibujarContornos(){
+ if(!contornos)return;
+ const visibles=new Map(zonas.filter(z=>z.contorno).map(z=>[z.id,z]));
+ if(seleccion?.vistaContorno&&seleccion.contorno)visibles.set(seleccion.contorno.id,seleccion.contorno);
+ $('leyenda-contorno').hidden=!visibles.size;
+ contornos.clearLayers();
+ for(const zona of visibles.values())for(const poligono of zona.contorno){
+  L.polygon(poligono.map(([x,y])=>[y,x]),{pane:'contornosVigilados',interactive:false,className:'contorno-azul',
+   color:'#2166b0',fillColor:'#4f93db',fillOpacity:.09,weight:2,dashArray:'6 5'}).addTo(contornos);
+ }
 }
 function puntoDelMapa({lat,lng}){
  return {id:`mapa:${lat.toFixed(5)},${lng.toFixed(5)}`,nombre:`Zona ${lat.toFixed(3)}, ${lng.toFixed(3)}`,lat,lng};
@@ -108,14 +140,25 @@ function cubrePunto(a,punto){
  return a.figuras.some(figura=>cubreFigura(figura,punto));
 }
 function cubreFigura(figura,punto){
- return geometrias.has(figura.id)&&contiene(geometrias.get(figura.id),punto);
+ const poligono=geometrias.get(figura.id);
+ if(!poligono)return false;
+ if(punto.contorno)return punto.contorno.some(contorno=>seCruzan(contorno,poligono));
+ return elegidos.has(figura.id)&&contiene(poligono,punto);
 }
 function estadoZona(zona,origen=filas){
  if(!feedActual)return {texto:'Sin datos actualizados para confirmar alertas',vigente:false};
  const ahora=Date.now(), cubren=boletinesEn(zona,origen);
  const vigentes=cubren.filter(a=>Date.parse(a.onset)<=ahora);
  if(vigentes.length)return {texto:`${vigentes.length} ${vigentes.length===1?'boletín vigente':'boletines vigentes'}`,vigente:true};
- if(cubren.length)return {texto:'Hay boletines futuros para este punto',vigente:false};
+ if(cubren.length)return {texto:zona.contorno?'Hay boletines futuros que cruzan el contorno':'Hay boletines futuros para este punto',vigente:false};
+ if(zona.contorno){
+  const candidatos=origen.filter(a=>Date.parse(a.expires)>ahora&&(mode==='all'||a.hail)).flatMap(a=>a.figuras)
+   .filter(figura=>candidatoAContorno(figura,zona));
+  if(candidatos.some(figura=>!geometrias.has(figura.id))){
+   return {texto:candidatos.some(f=>erroresFiguras.has(f.id))?'No se pudo comprobar todo el contorno':'Revisando boletines que podrían cruzar el contorno…',vigente:false};
+  }
+  return {texto:'Contorno vigilado · Sin boletines con este filtro',vigente:false};
+ }
  return {texto:enRecorte(zona)?'Sin boletines para este punto con el filtro actual':'Punto fuera del recorte del feed',vigente:false};
 }
 function mostrarZonas(){
@@ -155,8 +198,9 @@ function notificarZonas(){
    if(!figuras.length)continue;
    const id=`${a.identifier||a.url}|${a.onset}`;
    const registro=coincidencias.get(id)||{fen,titulo:detalleBoletin(a).titulo,
-    inicio:Date.parse(a.onset),fin:Date.parse(a.expires),zonas:new Map(),figuras:new Set()};
+    inicio:Date.parse(a.onset),fin:Date.parse(a.expires),zonas:new Map(),figuras:new Set(),contornos:new Set()};
    registro.zonas.set(zona.id,zona.nombre);
+   if(zona.contorno)registro.contornos.add(zona.id);
    for(const figura of figuras)registro.figuras.add(figura.id);
    coincidencias.set(id,registro);
   }
@@ -168,7 +212,8 @@ function notificarZonas(){
    .catch(()=>$('estado-notificacion').textContent='Chrome no pudo mostrar la notificación. Revisá los avisos en Mis alertas.');
  };
  for(const [id,registro] of seguimientos){
-  if(![...registro.figuras].some(figura=>elegidos.has(figura))){seguimientos.delete(id);continue}
+  if(![...registro.figuras].some(figura=>elegidos.has(figura))&&
+     !zonas.some(z=>registro.contornos.has(z.id))){seguimientos.delete(id);continue}
   const actual=coincidencias.get(id);
   if(registro.fin>ahora){if(!actual&&feedActual)seguimientos.delete(id);continue}
   if(actual?.fin>ahora)continue;
@@ -260,10 +305,13 @@ function actualizarRelojes(){
  const ahora=Date.now();
  for(const elemento of document.querySelectorAll('.reloj'))actualizarReloj(elemento,ahora);
 }
+function candidatoAContorno(figura,zona){
+ return figura.limites&&zona.contorno?.some(contorno=>cruzanLimites(figura.limites,limitesFigura(contorno)));
+}
 function sincronizarFiguras(){
  const ahora=Date.now();
- const activas=new Set((data?.items||[]).filter(a=>Date.parse(a.expires)>ahora)
-  .flatMap(a=>a.figuras.map(f=>f.id)).filter(id=>elegidos.has(id)));
+ const activas=new Set([...(data?.items||[]),...otrasFilas].filter(a=>Date.parse(a.expires)>ahora)
+  .flatMap(a=>a.figuras).filter(figura=>elegidos.has(figura.id)||zonas.some(z=>candidatoAContorno(figura,z))).map(f=>f.id));
  for(const [id,control] of cargando){if(!activas.has(id)){control.abort();cargando.delete(id)}}
  for(const id of geometrias.keys())if(!activas.has(id))geometrias.delete(id);
  for(const id of erroresFiguras)if(!activas.has(id))erroresFiguras.delete(id);
@@ -273,8 +321,8 @@ function sincronizarFiguras(){
   fetch(`./poligonos/${id}.json`,{signal:AbortSignal.any([control.signal,AbortSignal.timeout(8000)])})
    .then(respuesta=>{if(!respuesta.ok)throw Error('Polígono no disponible');return respuesta.json()})
    .then(poligono=>{
-    if(!Array.isArray(poligono)||poligono.length<4||!poligono.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)))throw Error('Geometría inválida');
-    if(!control.signal.aborted&&elegidos.has(id))geometrias.set(id,poligono);
+    if(!figuraValida(poligono))throw Error('Geometría inválida');
+    if(!control.signal.aborted)geometrias.set(id,poligono);
    }).catch(()=>{if(!control.signal.aborted)erroresFiguras.add(id)})
    .finally(()=>{
     if(cargando.get(id)!==control)return;
@@ -302,14 +350,19 @@ function controlPoligono(figura,indice,enPopup=false){
 }
 function abrirZona(punto,{centrar=false,figura=null,boletin=null}={}){
  if(!map)return;
- seleccion={punto,figura,boletin};
- if(centrar)map.setView([punto.lat,punto.lng],Math.max(11,map.getZoom()));
+ const contorno=contornoElegible(punto,figura);
+ seleccion={punto,figura,boletin,contorno,vistaContorno:!figura};
+ if(centrar){
+  if(punto.contorno)map.fitBounds(punto.contorno.flatMap(poligono=>poligono.map(([x,y])=>[y,x])),{padding:[24,24],maxZoom:12});
+  else map.setView([punto.lat,punto.lng],Math.max(11,map.getZoom()));
+ }
  popup.setLatLng([punto.lat,punto.lng]);
  actualizarPopup();
  popup.openOn(map);
+ dibujarContornos();
 }
 function actualizarPopup(){
- const {punto,figura:seleccionada,boletin}=seleccion;
+ const {punto,figura:seleccionada,boletin,contorno}=seleccion;
  const cubren=boletinesEn(punto), a=cubren.find(item=>item.url===boletin?.url)||cubren[0];
  const figura=seleccionada||a?.figuras.find(f=>cubreFigura(f,punto));
  const poligono=figura&&geometrias.get(figura.id);
@@ -325,7 +378,7 @@ function actualizarPopup(){
   if(!feedActual)pop.append(el('p','Datos desactualizados'));
  }else pop.append(el('p',estadoZona(punto).texto));
  const acciones=el('div');acciones.className='popup-acciones';pop.append(acciones);
- if(guardada||enRecorte(punto)||cubren.length){
+ if(!punto.contorno&&(guardada||enRecorte(punto)||cubren.length)){
   const boton=el('button',guardada?'Deshabilitar alerta':'Habilitar alerta');
   boton.className='accion-zona';boton.setAttribute('aria-pressed',String(Boolean(guardada)));
   boton.onclick=evento=>{
@@ -347,6 +400,16 @@ function actualizarPopup(){
   const oficial=el('p');oficial.append(enlaceXML(a));pop.append(oficial);
  }
  if(figura)acciones.append(controlPoligono(figura,0,true));
+ if(contorno){
+  const seguido=zonas.some(z=>z.id===contorno.id);
+  const boton=el('button',seguido?'Dejar de vigilar el contorno':`Vigilar contorno${seleccionada||punto.contorno?'':` de ${contorno.nombre}`}`);
+  boton.className='accion-zona accion-contorno';boton.setAttribute('aria-pressed',String(seguido));
+  boton.onclick=evento=>{
+   evento.stopPropagation();cambiarZona(contorno,!seguido);
+   popup.getElement()?.querySelector('.accion-contorno')?.focus();
+  };
+  pop.append(boton);
+ }
  popup.setContent(pop);
 }
 function render(){
@@ -401,7 +464,7 @@ function render(){
   a.figuras.forEach((figura,i)=>{
    entry.append(controlPoligono(figura,i));
    const poligono=geometrias.get(figura.id);
-   if(!map||!poligono)return;
+   if(!map||!poligono||!elegidos.has(figura.id))return;
    const shape=L.polygon(poligono.map(([x,y])=>[y,x]),{
     color,fillColor:level==='moderate'?'#ffd24d':color,fillOpacity:futura?.20:.32,weight:3,
     dashArray:futura?'7 6':null,bubblingMouseEvents:false
@@ -444,11 +507,12 @@ async function refresh(manual=false){
    !feed.items.every(a=>officialXML.test(a?.url)&&Number.isFinite(Date.parse(a.onset))&&
     Number.isFinite(Date.parse(a.expires))&&typeof a.severity==='string'&&Array.isArray(a.figuras)&&
     a.figuras.length&&a.figuras.every(f=>typeof f?.id==='string'&&idFigura.test(f.id)&&
-     Array.isArray(f.zonas)&&f.zonas.every(nombre=>typeof nombre==='string'))))throw Error('Feed inválido');
+     Array.isArray(f.zonas)&&f.zonas.every(nombre=>typeof nombre==='string')&&
+     (!f.limites||(Array.isArray(f.limites)&&f.limites.length===4&&f.limites.every(Number.isFinite))))))throw Error('Feed inválido');
   data=feed;
-  sincronizarFiguras();
   const ahora=Date.now();
   if(manual||ahora-ultimaOtras>=cadaOtras-1000){otrasFilas=feed.items;ultimaOtras=ahora}
+  sincronizarFiguras();
   offline=false;
  }catch{
   offline=true;

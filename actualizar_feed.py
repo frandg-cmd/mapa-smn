@@ -327,7 +327,7 @@ def publicar_catalogo(path, feed):
             archivo = carpeta / f'{identificador}.json'
             if not archivo.exists():
                 archivo.write_text(forma + '\n', encoding='utf-8')
-            figuras.append({'id': identificador, 'zonas': nombres})
+            figuras.append({'id': identificador, 'zonas': nombres, 'limites': bounds(polygon)})
         meta = {clave: valor for clave, valor in item.items() if clave not in ('polygons', 'zonas_poligonos')}
         catalogo.append({**meta, 'figuras': figuras})
     destino = path.parent / 'catalogo.json'

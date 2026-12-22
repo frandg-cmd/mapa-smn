@@ -32,6 +32,35 @@ export function puntoInterior(poligono) {
   return {lat, lng: (cruces[0] + cruces[1]) / 2};
 }
 
+export function limitesFigura(figura) {
+  const xs = figura.map(([x]) => x), ys = figura.map(([, y]) => y);
+  return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+}
+
+export function cruzanLimites(a, b) {
+  return a[0] <= b[2] && b[0] <= a[2] && a[1] <= b[3] && b[1] <= a[3];
+}
+
+function orientacion([x, y], [ax, ay], [bx, by]) {
+  return (ax - x) * (by - y) - (ay - y) * (bx - x);
+}
+
+export function seCruzan(a, b) {
+  if (!cruzanLimites(limitesFigura(a), limitesFigura(b))) return false;
+  const punto = ([lng, lat]) => ({lng, lat});
+  if (contiene(a, punto(b[0])) || contiene(b, punto(a[0]))) return true;
+  for (let i = 1; i < a.length; i++) {
+    const p = a[i - 1], q = a[i], limites = limitesFigura([p, q]);
+    for (let j = 1; j < b.length; j++) {
+      const r = b[j - 1], s = b[j];
+      if (cruzanLimites(limites, limitesFigura([r, s])) &&
+          orientacion(p, q, r) * orientacion(p, q, s) <= 0 &&
+          orientacion(r, s, p) * orientacion(r, s, q) <= 0) return true;
+    }
+  }
+  return false;
+}
+
 export async function buscarLocalidades(nombre, signal) {
   const normalizado = nombre.normalize('NFD').replace(/\p{Diacritic}/gu, '').trim().toLowerCase();
   if (['caba', 'capital federal', 'ciudad autonoma de buenos aires'].includes(normalizado)) {
