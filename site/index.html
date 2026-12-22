@@ -32,7 +32,10 @@ let map=null, layer=null, mode='hail', data=null, pending=false, offline=false;
 let activeUrl=null, nextRender=null, rendered=null;
 if(window.L){
   map=L.map('map',{scrollWheelZoom:false}).fitBounds(initialBounds,{padding:[8,8],maxZoom:11});
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png',{attribution:'© <a href="https://openstreetmap.org/copyright">OpenStreetMap</a> · © CARTO',maxZoom:19}).addTo(map);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{
+    attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+    maxZoom:19
+  }).addTo(map);
   layer=L.layerGroup().addTo(map);
 }else $('map').textContent='El mapa base no se pudo cargar. Los boletines siguen disponibles en la lista.';
 function el(tag,text){const e=document.createElement(tag);if(text)e.textContent=text;return e}
