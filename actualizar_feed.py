@@ -334,7 +334,7 @@ def collect(download, clock, cola, prioritarios):
 
     cola.marcar_indexados(links)
     disponibles = {url for url in links if '/avisocortoplazo/' in url or '_Tormenta_' in url}
-    fuera = (descartados - ubicados - prioritarios) & disponibles
+    fuera = (descartados - ubicados) & disponibles
     selected = sorted(disponibles - fuera, reverse=True)
     selected.sort(key=lambda url: (url not in prioritarios, url not in ubicados, '/avisocortoplazo/' not in url))
     reutilizados = sum(cola.xml_guardado(url) is not None for url in selected)

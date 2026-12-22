@@ -135,6 +135,9 @@ class FeedTest(unittest.TestCase):
                f'<item><link>{REMOTE_ACP}</link><description>Tormentas</description></item>'
                '</channel></rss>')
         self.assertEqual(index_entries(html.encode()), {fuera: False, self.url: None})
+        previo = {'fetched_at': self.start.isoformat(), 'stale': False,
+                  'error': None, 'items': [{**self.hail, 'url': fuera}]}
+        self.path.write_text(json.dumps(previo), encoding='utf-8')
         llamadas = []
 
         def descargar(url):
