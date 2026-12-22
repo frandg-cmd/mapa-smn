@@ -61,6 +61,13 @@ class CAPIndex(HTMLParser):
 
 
 def index_links(data):
+    # Según el cliente, el SMN entrega el índice como HTML o como RSS.
+    try:
+        root = ET.fromstring(data)
+    except ET.ParseError:
+        root = None
+    if root is not None and root.tag.rsplit('}', 1)[-1] == 'rss':
+        return channel_links(root, INDEX, acp_only=False)
     page = CAPIndex()
     page.feed(data.decode('utf-8', errors='replace'))
     if not page.links:
@@ -76,18 +83,25 @@ def value(node, tag):
     return (node.findtext('{*}' + tag) or '').strip()
 
 
-def rss_links(data):
-    root = ET.fromstring(data)
+def channel_links(root, source, *, acp_only):
     channel = root.find('{*}channel')
-    if root.tag != 'rss' or channel is None or not re.search(r'meteorol[oó]gico nacional', value(channel, 'title'), re.I):
+    if root.tag.rsplit('}', 1)[-1] != 'rss' or channel is None:
         raise ValueError('RSS del SMN irreconocible')
+    if not re.search(r'meteorol[oó]gico nacional|RSS CAP SMN', value(channel, 'title'), re.I):
+        raise ValueError('Título RSS del SMN irreconocible')
     links = set()
     for item in channel.findall('{*}item'):
-        url = urljoin(RSS, value(item, 'link'))
-        if not CAP_URL.fullmatch(url) or '/avisocortoplazo/' not in url or url == RSS:
+        url = urljoin(source, value(item, 'link'))
+        if url.startswith('http://ssl.smn.gob.ar/'):
+            url = 'https' + url[4:]
+        if not CAP_URL.fullmatch(url) or url == RSS or (acp_only and '/avisocortoplazo/' not in url):
             raise ValueError('Enlace CAP inválido en el RSS')
         links.add(url)
     return links
+
+
+def rss_links(data):
+    return channel_links(ET.fromstring(data), RSS, acp_only=True)
 
 
 def date(text):
@@ -183,7 +197,10 @@ def collect(download, clock):
     errors = []
     for source, parse in ((INDEX, index_links), (RSS, rss_links)):
         try:
-            links.update(parse(download(source)))
+            source_links = parse(download(source))
+            long_alerts = sum('/xml_generados/' in link for link in source_links)
+            print(f'{source}: {len(source_links)} referencias CAP ({long_alerts} alertas).', flush=True)
+            links.update(source_links)
         except (OSError, ValueError, ET.ParseError) as exc:
             errors.append(f'{source}: {exc}')
 
