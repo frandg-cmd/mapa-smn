@@ -11,6 +11,7 @@ header{display:flex;align-items:end;justify-content:space-between;gap:16px;flex-
 .grid{display:grid;grid-template-columns:minmax(0,3fr) minmax(265px,1fr);gap:14px}.mapbox,.panel{border:1px solid #c7d5cf;border-radius:14px;overflow:hidden;background:#fff}.mapbox{position:relative}#map{height:clamp(410px,64vh,690px);background:#d8e2dd}.panel{padding:16px;max-height:clamp(410px,64vh,690px);overflow:auto}.panel h2{font-size:1.1rem;margin:0 0 8px}.update{font-size:.87rem;color:#36584d}.warn{background:#fff1cc;color:#533505;padding:10px;border-radius:7px}.alert{margin-top:8px;border:1px solid #c8d4cc;border-left:5px solid var(--accent,#a66900);border-radius:8px;padding:10px;width:100%;text-align:left;background:#fff;font:inherit;color:inherit;cursor:pointer}.alert strong,.alert span{display:block}.alert span{font-size:.83rem}.xml{display:inline-block;font-size:.83rem;padding:8px 0 4px}.alert[aria-current=true]{background:#f1f6f3}.legend{display:flex;gap:12px;flex-wrap:wrap;padding:10px 13px;font-size:.83rem}.mark{width:11px;height:11px;display:inline-block;border:1px solid #643e0f;margin-right:4px;border-radius:2px}footer{font-size:.88rem;color:#47635a;margin:13px 0}a{color:#185648}.leaflet-popup-content{font:14px/1.4 system-ui,sans-serif}.leaflet-popup-content p{margin:5px 0}
 .buscar-zona{margin:0 0 16px}.buscar-zona label{display:block;font-size:.87rem;font-weight:750;margin-bottom:4px}.buscar-zona input{flex:1 1 220px;min-width:0;min-height:44px;padding:8px 12px;border:1px solid #aebfb6;border-radius:8px;font:inherit;color:inherit}.buscar-zona input:focus-visible{outline:3px solid #0867b7;outline-offset:2px}.resultados-zona{margin-top:8px}.resultados-zona[hidden],.buscar-zona p:empty{display:none}.buscar-zona p{margin:8px 0 0}.zonas{padding-bottom:12px;margin-bottom:16px;border-bottom:1px solid #c7d5cf}.zonas ul{padding:0;margin:8px 0 0;list-style:none}.zonas li{padding:8px 0;border-top:1px solid #e2eae4}.zonas li p{margin:4px 0 0}.zona-activa{color:#703700;font-weight:750}.zona-nombre,.zona-quitar{border:0;background:none;color:#185648;font:inherit;text-decoration:underline;text-align:left;cursor:pointer;padding:4px 0}.zona-quitar{font-size:.82rem;margin-left:12px}.accion-zona{margin-top:8px;padding:8px 12px;min-height:44px;border:1px solid #17493d;border-radius:8px;background:#17493d;color:#fff;font:inherit;font-weight:650;cursor:pointer}.accion-zona[aria-pressed=true]{background:#fff;color:#17493d}.leaflet-popup-content details{margin-top:8px}.leaflet-popup-content summary{color:#185648;cursor:pointer}button:disabled{opacity:.6;cursor:wait}
 .resumen-boletin,.alert .resumen-boletin{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px}.reloj,.alert .reloj{width:64px;height:64px;display:grid;align-content:center;justify-items:center;position:relative;line-height:1.15;font-size:.82rem;text-align:center;font-variant-numeric:tabular-nums}.reloj::before{content:'';position:absolute;inset:0;border-radius:50%;background:repeating-conic-gradient(transparent 0deg 34deg,#fff 34deg 36deg),conic-gradient(var(--accent,#b07306) var(--restante,0%),#dce5df 0);mask:radial-gradient(farthest-side,transparent calc(100% - 7px),#000 calc(100% - 6px))}.reloj strong,.reloj small{display:block}.reloj small{font-size:.67rem}.xml-lista{margin:8px 0 12px}.xml-lista summary{color:#185648;cursor:pointer}.xml-lista ul{padding-left:18px;font-size:.83rem}.xml-lista li+li{margin-top:6px}.poligono-oculto{margin-left:8px}.notificaciones{margin-top:8px}.notificaciones button{padding:6px 8px;min-height:36px;font-size:.82rem}.notificaciones[hidden],#estado-notificacion:empty{display:none}
+.popup-acciones{display:flex;gap:6px;margin-top:8px}.popup-acciones:empty{display:none}.popup-acciones .accion-zona{flex:1;line-height:1.2;padding:6px 8px;margin-top:0}
 @media(max-width:730px){main{padding:12px}.grid{grid-template-columns:1fr}.panel{max-height:none}#map{height:53vh;min-height:335px}header{margin-bottom:12px}}
 </style></head>
 <body><main>
@@ -52,7 +53,7 @@ if(L&&!archivoLocal){
     maxZoom:19
   }).addTo(map);
   layer=L.layerGroup().addTo(map);
-  popup=L.popup({maxWidth:290,maxHeight:230});
+  popup=L.popup({minWidth:245,maxWidth:290,maxHeight:240});
   map.on('click', ({latlng})=>abrirZona(puntoDelMapa(latlng)));
 }else{
   $('map').textContent=archivoLocal?'Abrí este mapa desde su dirección en GitHub Pages.':'El mapa base no se pudo cargar. Los boletines siguen disponibles en la lista.';
@@ -214,6 +215,7 @@ function actualizarPopup(){
   texto.append(el('p',titulo),el('p',vigencia));resumen.append(texto,reloj(a,color));pop.append(resumen);
   if(!feedActual)pop.append(el('p','Datos desactualizados'));
  }else pop.append(el('p',estadoZona(punto).texto));
+ const acciones=el('div');acciones.className='popup-acciones';pop.append(acciones);
  if(guardada||enRecorte(punto)||cubren.length){
   const boton=el('button',guardada?'Deshabilitar alerta':'Habilitar alerta');
   boton.className='accion-zona';boton.setAttribute('aria-pressed',String(Boolean(guardada)));
@@ -222,11 +224,11 @@ function actualizarPopup(){
    cambiarZona(zona,!guardada);
    popup.getElement()?.querySelector('.accion-zona')?.focus();
   };
-  pop.append(boton);
+  acciones.append(boton);
  }
  if(a){
   const figura=a.polygons.find(p=>poligono&&JSON.stringify(p)===JSON.stringify(poligono))||a.polygons.find(p=>contiene(p,punto));
-  if(figura){pop.append(el('br'),botonPoligono(a,figura,true))}
+  if(figura)acciones.append(botonPoligono(a,figura,true));
   if(a.area||a.description){
    const detalle=el('details');detalle.append(el('summary','Detalle del boletín'));
    if(a.area)detalle.append(el('p',a.area));
