@@ -6,7 +6,7 @@ from html.parser import HTMLParser
 import json
 from pathlib import Path
 import re
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlsplit
 from urllib.request import Request, urlopen
 from xml.etree import ElementTree as ET
 from zoneinfo import ZoneInfo
@@ -90,13 +90,20 @@ def channel_links(root, source, *, acp_only):
     if not re.search(r'meteorol[oó]gico nacional|RSS CAP SMN', value(channel, 'title'), re.I):
         raise ValueError('Título RSS del SMN irreconocible')
     links = set()
+    skipped = 0
     for item in channel.findall('{*}item'):
-        url = urljoin(source, value(item, 'link'))
-        if url.startswith('http://ssl.smn.gob.ar/'):
-            url = 'https' + url[4:]
+        address = urlsplit(urljoin(source, value(item, 'link')))
+        url = HOST + address.path if address.hostname == 'ssl.smn.gob.ar' else ''
         if not CAP_URL.fullmatch(url) or url == RSS or (acp_only and '/avisocortoplazo/' not in url):
-            raise ValueError('Enlace CAP inválido en el RSS')
+            if acp_only:
+                raise ValueError('Enlace CAP inválido en el RSS de avisos')
+            skipped += 1
+            continue
         links.add(url)
+    if not acp_only and not links:
+        raise ValueError(f'Índice RSS sin enlaces CAP verificables ({skipped} descartados)')
+    if skipped:
+        print(f'Índice RSS: {skipped} enlaces ajenos al CAP omitidos.', flush=True)
     return links
 
 
