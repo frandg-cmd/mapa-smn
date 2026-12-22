@@ -2,10 +2,12 @@
 import argparse
 from datetime import datetime, timezone
 from hashlib import sha256
+from html import unescape
 from html.parser import HTMLParser
 import json
 from pathlib import Path
 import re
+from unicodedata import normalize, combining
 from urllib.parse import urljoin, urlsplit
 from urllib.request import Request, urlopen
 from xml.etree import ElementTree as ET
@@ -23,6 +25,42 @@ ART = ZoneInfo('America/Argentina/Buenos_Aires')
 GBA = json.loads(Path(__file__).with_name('site').joinpath('gba.json').read_text(encoding='utf-8'))
 
 
+def normalizar(text):
+    return ' '.join(''.join(c for c in normalize('NFD', text.lower()) if not combining(c)).split())
+
+
+PROVINCIAS_ALEJADAS = set('catamarca|chaco|chubut|cordoba|corrientes|entre rios|formosa|jujuy|'
+                        'la pampa|la rioja|mendoza|misiones|neuquen|rio negro|salta|san juan|san luis|'
+                        'santa cruz|santa fe|santiago del estero|tierra del fuego|tucuman'.split('|'))
+PARTIDOS = {normalizar(nombre) for nombre in GBA['partidos_provincia']}
+PARTIDOS_GBA = {normalizar(zona['nombre']) for zona in GBA['zonas']}
+
+
+def relevancia_del_resumen(texto):
+    """False solo si una lista explícita del SMN ubica todos los lugares fuera."""
+    texto = normalizar(re.sub(r'<[^>]+>', ' ', unescape(texto)))
+    area = re.fullmatch(r'afectando parcialmente los siguientes partidos y departamentos\s*:\s*(.+)', texto)
+    if not area:
+        return None
+    secciones = re.split(r'\.\s*(?=[a-z][a-z ]*\s*:)', area[1].rstrip('. '))
+    for seccion in secciones:
+        provincia, separador, lista = seccion.partition(':')
+        provincia = provincia.strip().removeprefix('provincia de ')
+        if not separador or not lista.strip():
+            return None
+        if provincia in PROVINCIAS_ALEJADAS:
+            continue
+        if provincia != 'buenos aires':
+            return True if provincia in ('caba', 'capital federal', 'ciudad autonoma de buenos aires',
+                                          'ciudad de buenos aires') else None
+        nombres = {nombre.strip(' .') for nombre in re.split(r'\s+-\s+', lista)}
+        if nombres & PARTIDOS_GBA:
+            return True
+        if not nombres <= PARTIDOS:
+            return None
+    return False
+
+
 def request(url):
     req = Request(url, headers={'User-Agent': 'MapaSMN/2.0 (lector CAP)', 'Cache-Control': 'no-cache'})
     with urlopen(req, timeout=12) as response:
@@ -34,42 +72,71 @@ def request(url):
         return data
 
 
+def anotar_relevancia(links, url, relevancia):
+    anterior = links.get(url)
+    if relevancia is True or anterior is None:
+        links[url] = relevancia
+
+
 class CAPIndex(HTMLParser):
     def __init__(self):
         super().__init__()
-        self.links = set()
+        self.links = {}
         self.in_title = False
         self.title = ''
         self.anchor_count = 0
+        self.resumen = []
+        self.descripcion = 0
+        self.item = 0
 
     def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if tag == 'div':
+            clases = attrs.get('class', '').split()
+            if 'item' in clases:
+                self.resumen = []
+                self.descripcion = 0
+                self.item = 0
+            if self.item or 'item' in clases:
+                self.item += 1
+            if self.item and (self.descripcion or 'descripcion' in clases):
+                self.descripcion += 1
+        if tag == 'br' and self.descripcion:
+            self.resumen.append(' ')
         if tag == 'title':
             self.in_title = True
         if tag == 'a':
             self.anchor_count += 1
-            url = urljoin(INDEX, dict(attrs).get('href') or '')
+            url = urljoin(INDEX, attrs.get('href') or '')
             if url.startswith('http://ssl.smn.gob.ar/'):
                 url = 'https' + url[4:]
             if CAP_URL.fullmatch(url) and url != RSS:
-                self.links.add(url)
+                relevancia = relevancia_del_resumen(''.join(self.resumen)) if self.item else None
+                anotar_relevancia(self.links, url, relevancia)
 
     def handle_endtag(self, tag):
+        if tag == 'div' and self.descripcion:
+            self.descripcion -= 1
+        if tag == 'div' and self.item:
+            self.item -= 1
         if tag == 'title':
             self.in_title = False
 
     def handle_data(self, data):
+        if self.descripcion:
+            self.resumen.append(data)
         if self.in_title:
             self.title += data
 
 
-def index_links(data):
+def index_entries(data):
     # Según el cliente, el SMN entrega el índice como HTML o como RSS.
     try:
         root = ET.fromstring(data)
     except ET.ParseError:
         root = None
     if root is not None and root.tag.rsplit('}', 1)[-1] == 'rss':
-        return channel_links(root, INDEX, acp_only=False)
+        return channel_entries(root, INDEX, acp_only=False)
     page = CAPIndex()
     page.feed(data.decode('utf-8', errors='replace'))
     if not page.links:
@@ -81,17 +148,21 @@ def index_links(data):
     return page.links
 
 
+def index_links(data):
+    return set(index_entries(data))
+
+
 def value(node, tag):
     return (node.findtext('{*}' + tag) or '').strip()
 
 
-def channel_links(root, source, *, acp_only):
+def channel_entries(root, source, *, acp_only):
     channel = root.find('{*}channel')
     if root.tag.rsplit('}', 1)[-1] != 'rss' or channel is None:
         raise ValueError('RSS del SMN irreconocible')
     if not re.search(r'meteorol[oó]gico nacional|RSS CAP SMN', value(channel, 'title'), re.I):
         raise ValueError('Título RSS del SMN irreconocible')
-    links = set()
+    links = {}
     skipped = 0
     for item in channel.findall('{*}item'):
         address = urlsplit(urljoin(source, value(item, 'link')))
@@ -101,7 +172,7 @@ def channel_links(root, source, *, acp_only):
                 raise ValueError('Enlace CAP inválido en el RSS de avisos')
             skipped += 1
             continue
-        links.add(url)
+        anotar_relevancia(links, url, relevancia_del_resumen(value(item, 'description')))
     if not acp_only and not links:
         raise ValueError(f'Índice RSS sin enlaces CAP verificables ({skipped} descartados)')
     if skipped:
@@ -110,7 +181,11 @@ def channel_links(root, source, *, acp_only):
 
 
 def rss_links(data):
-    return channel_links(ET.fromstring(data), RSS, acp_only=True)
+    return set(rss_entries(data))
+
+
+def rss_entries(data):
+    return channel_entries(ET.fromstring(data), RSS, acp_only=True)
 
 
 def date(text):
@@ -239,13 +314,16 @@ def document(url, data):
 
 def collect(download, clock, cola, prioritarios):
     links = set()
+    ubicados, descartados = set(), set()
     errors = []
-    for source, parse in ((INDEX, index_links), (RSS, rss_links)):
+    for source, parse in ((INDEX, index_entries), (RSS, rss_entries)):
         try:
             source_links = parse(cola.consultar(download, source))
             long_alerts = sum('/xml_generados/' in link for link in source_links)
             print(f'{source}: {len(source_links)} referencias CAP ({long_alerts} alertas).', flush=True)
             links.update(source_links)
+            ubicados.update(url for url, region in source_links.items() if region is True)
+            descartados.update(url for url, region in source_links.items() if region is False)
         except Aplazado as exc:
             return [], errors, clock(), str(exc)
         except (OSError, ValueError, ET.ParseError) as exc:
@@ -254,9 +332,14 @@ def collect(download, clock, cola, prioritarios):
     if errors:
         return [], errors, clock(), None
 
-    # El índice contiene alertas nacionales de varios fenómenos.
-    selected = sorted((url for url in links if '/avisocortoplazo/' in url or '_Tormenta_' in url), reverse=True)
-    selected.sort(key=lambda url: (url not in prioritarios, '/avisocortoplazo/' not in url))
+    cola.marcar_indexados(links)
+    disponibles = {url for url in links if '/avisocortoplazo/' in url or '_Tormenta_' in url}
+    fuera = (descartados - ubicados - prioritarios) & disponibles
+    selected = sorted(disponibles - fuera, reverse=True)
+    selected.sort(key=lambda url: (url not in prioritarios, url not in ubicados, '/avisocortoplazo/' not in url))
+    reutilizados = sum(cola.xml_guardado(url) is not None for url in selected)
+    print(f'CABA: {len(fuera)} XML descartados por el índice, {reutilizados} reutilizados, '
+          f'{len(selected) - reutilizados} por verificar.', flush=True)
     records, replaced = [], set()
     for url in selected:
         try:
@@ -277,10 +360,21 @@ def collect(download, clock, cola, prioritarios):
     for row in sorted(records, key=lambda item: (date(item['sent']), item['url'])):
         if row['identifier'] in replaced or date(row['expires']) <= moment:
             continue
+        row = solo_caba(row)
+        if not row['polygons']:
+            continue
         key = (row['category'], row['event'], row['severity'], row['onset'], row['expires'],
                json.dumps(row['polygons']))
         unique[key] = row
     return sorted(unique.values(), key=lambda item: (date(item['onset']), item['url'])), errors, moment, None
+
+
+def solo_caba(item):
+    zonas = item.get('zonas_poligonos')
+    if zonas is None:
+        zonas = [zonas_del_poligono(p) for p in item['polygons']]
+    figuras = [(p, z) for p, z in zip(item['polygons'], zonas) if 'CABA' in z]
+    return {**item, 'polygons': [p for p, _ in figuras], 'zonas_poligonos': [z for _, z in figuras]}
 
 
 def update(path, download=request, clock=lambda: datetime.now(timezone.utc), *, cola=None):
@@ -301,9 +395,7 @@ def update(path, download=request, clock=lambda: datetime.now(timezone.utc), *, 
     else:
         feed = {'fetched_at': moment.isoformat(),
                 'stale': False, 'error': None, 'items': items}
-    feed['items'] = [a if 'zonas_poligonos' in a else {
-        **a, 'zonas_poligonos': [zonas_del_poligono(p) for p in a['polygons']]
-    } for a in feed['items']]
+    feed['items'] = [a for a in map(solo_caba, feed['items']) if a['polygons']]
     if feed == previous:
         return feed
     path.parent.mkdir(parents=True, exist_ok=True)

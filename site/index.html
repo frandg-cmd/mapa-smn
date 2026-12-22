@@ -17,7 +17,7 @@ header{display:flex;align-items:end;justify-content:space-between;gap:16px;flex-
 @media(max-width:730px){main{padding:12px}.grid{grid-template-columns:1fr}.panel{max-height:none}#map{height:53vh;min-height:335px}header{margin-bottom:12px}}
 </style></head>
 <body><main>
-<header><div><div class="brand">Servicio Meteorológico Nacional · CAP</div><h1>Alertas en Gran Buenos Aires</h1><p class="sub">Polígonos oficiales de alertas y avisos del SMN. Este mapa no es un radar.</p></div>
+<header><div><div class="brand">Servicio Meteorológico Nacional · CAP</div><h1>Alertas en Gran Buenos Aires</h1><p class="sub">Boletines oficiales del SMN cuyos polígonos cruzan CABA.</p></div>
 <div class="toolbar"><button id="hail" aria-pressed="true">Solo granizo</button><button id="all" aria-pressed="false">Todas las tormentas</button><button id="home">Centrar mapa</button><button id="refresh">Actualizar</button></div></header>
 <div class="buscar-zona">
 <form id="buscar-zona"><label for="nombre-zona">Buscá un barrio o localidad</label><div class="toolbar"><input id="nombre-zona" type="search" minlength="2" maxlength="100" required autocomplete="off" placeholder="Ej. Palermo, Morón"><button type="submit">Buscar</button><button id="ubicacion" type="button">Mi ubicación</button></div></form>
@@ -26,7 +26,7 @@ header{display:flex;align-items:end;justify-content:space-between;gap:16px;flex-
 </div>
 <div class="grid"><div class="mapbox"><div id="map" aria-label="Mapa de polígonos de alerta"></div>
 <div class="legend"><span><i class="mark" style="background:#f4bc32"></i>Amarilla</span><span><i class="mark" style="background:#ef8a3a"></i>Naranja</span><span><i class="mark" style="background:#d4454d"></i>Roja</span><span>Trazo discontinuo · futura</span><span id="leyenda-contorno" hidden><i class="mark" style="background:#deecfb;border:2px dashed #2166b0"></i>Contorno de seguimiento</span></div></div>
-<aside class="panel"><section class="zonas" aria-labelledby="titulo-zonas"><h2 id="titulo-zonas">Mis alertas</h2><p id="estado-zonas" class="update" role="status">Tocá una zona del mapa para habilitar una alerta.</p><ul id="zonas-guardadas"></ul><div id="ui-notificaciones" class="toolbar notificaciones" hidden><button id="notificaciones" type="button">Activar notificaciones de Chrome</button></div><fieldset id="preferencias-avisos" class="preferencias-avisos" hidden><legend>Qué notificar</legend><label><input type="checkbox" name="granizo">Granizo</label><label><input type="checkbox" name="tormentas">Otras tormentas</label><label><input type="checkbox" name="inicio">Inicio de vigencia</label><label><input type="checkbox" name="fin">Fin de vigencia</label></fieldset><p id="estado-notificacion" class="update" role="status"></p></section><h2 id="titulo-boletines">Boletines</h2><p id="stamp" class="update" aria-live="polite">Conectando al feed…</p><p id="warn" class="warn" role="status" hidden></p><p class="update ayuda-poligonos">Marcá «Ver polígono» para cargarlo en el mapa y revisarlo en tus alertas.</p><details class="xml-lista"><summary>XML oficiales del Gran Buenos Aires</summary><ul id="xml-gba"></ul></details><div id="list"></div></aside></div>
+<aside class="panel"><section class="zonas" aria-labelledby="titulo-zonas"><h2 id="titulo-zonas">Mis alertas</h2><p id="estado-zonas" class="update" role="status">Tocá una zona del mapa para habilitar una alerta.</p><ul id="zonas-guardadas"></ul><div id="ui-notificaciones" class="toolbar notificaciones" hidden><button id="notificaciones" type="button">Activar notificaciones de Chrome</button></div><fieldset id="preferencias-avisos" class="preferencias-avisos" hidden><legend>Qué notificar</legend><label><input type="checkbox" name="granizo">Granizo</label><label><input type="checkbox" name="tormentas">Otras tormentas</label><label><input type="checkbox" name="inicio">Inicio de vigencia</label><label><input type="checkbox" name="fin">Fin de vigencia</label></fieldset><p id="estado-notificacion" class="update" role="status"></p></section><h2 id="titulo-boletines">Boletines</h2><p id="stamp" class="update" aria-live="polite">Conectando al feed…</p><p id="warn" class="warn" role="status" hidden></p><p class="update ayuda-poligonos">Marcá «Ver polígono» para cargarlo en el mapa y revisarlo en tus alertas.</p><details class="xml-lista"><summary>XML oficiales que cruzan CABA</summary><ul id="xml-gba"></ul></details><div id="list"></div></aside></div>
 <footer>Horario de Argentina · Mi ubicación cada 5 min · Otras zonas cada 10 min · La publicación del SMN puede demorarse. · <a href="https://ssl.smn.gob.ar/CAP/AR.php" target="_blank" rel="noopener">Feed oficial del SMN</a></footer>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -157,9 +157,9 @@ function estadoZona(zona,origen=filas){
   if(candidatos.some(figura=>!geometrias.has(figura.id))){
    return {texto:candidatos.some(f=>erroresFiguras.has(f.id))?'No se pudo comprobar todo el contorno':'Revisando boletines que podrían cruzar el contorno…',vigente:false};
   }
-  return {texto:'Contorno vigilado · Sin boletines con este filtro',vigente:false};
+  return {texto:'Contorno vigilado · Sin coincidencias en el feed de CABA',vigente:false};
  }
- return {texto:enRecorte(zona)?'Sin boletines para este punto con el filtro actual':'Punto fuera del recorte del feed',vigente:false};
+ return {texto:enRecorte(zona)?'Sin coincidencias para este punto en el feed de CABA':'Punto fuera del recorte del feed',vigente:false};
 }
 function mostrarZonas(){
  const lista=$('zonas-guardadas'), estado=$('estado-zonas');
@@ -445,7 +445,7 @@ function render(){
   Number.isFinite(fetched)?'Datos desactualizados · Pasaron 30 minutos desde la última consulta exitosa.':'Todavía no hay una consulta exitosa.'):'');
  if(!rows.length){
   const empty=stale||!Number.isFinite(fetched)?'No se puede confirmar el estado actual de las alertas.':
-   'Sin boletines '+(mode==='hail'?'con mención de granizo ':'')+'vigentes o futuros para este recorte.';
+   'Sin boletines '+(mode==='hail'?'con mención de granizo ':'')+'vigentes o futuros que crucen CABA.';
   list.append(el('p',empty));
  }
  for(const a of rows){

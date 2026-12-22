@@ -5,7 +5,9 @@ import tempfile
 import unittest
 from urllib.error import HTTPError
 
-from actualizar_feed import HOST, INDEX, RSS, document, index_links, intersects, publicar_catalogo, update, zonas_del_poligono
+from actualizar_feed import (HOST, INDEX, RSS, document, index_entries, index_links,
+                             intersects, publicar_catalogo, relevancia_del_resumen, update,
+                             zonas_del_poligono)
 from cola_smn import Aplazado, ColaSMN
 
 
@@ -70,9 +72,11 @@ class FeedTest(unittest.TestCase):
 
     def test_source_failure_preserves_success(self):
         valid = update(self.path, replay(self.url, self.xml), lambda: self.start)
-        for failing in [(RSS,), (INDEX,), (self.url,), (INDEX, RSS)]:
+        for n, failing in enumerate([(RSS,), (INDEX,), (self.url,), (INDEX, RSS)]):
             with self.subTest(failing=failing):
-                failed = update(self.path, replay(self.url, self.xml, failing), lambda: self.end)
+                clock = lambda: self.end
+                cola = ColaSMN(self.path.with_name(f'cola-fria-{n}.json'), clock)
+                failed = update(self.path, replay(self.url, self.xml, failing), clock, cola=cola)
                 self.assertTrue(failed['stale'])
                 self.assertEqual(failed['items'], valid['items'])
                 self.assertEqual(failed['fetched_at'], valid['fetched_at'])
@@ -107,6 +111,47 @@ class FeedTest(unittest.TestCase):
                 self.assertTrue(figura['zonas'])
                 archivo = self.path.parent / 'poligonos' / f"{figura['id']}.json"
                 self.assertEqual(json.loads(archivo.read_text(encoding='utf-8')), geometria)
+
+    def test_index_excludes_only_explicit_areas_outside_caba(self):
+        prefijo = 'Afectando parcialmente los siguientes Partidos y Departamentos: '
+        for fuera in ('CORDOBA: Rio Primero - Rio Seco.', 'BUENOS AIRES: Balcarce - Mar Chiquita.',
+                      'SANTA FE: La Capital.CORDOBA: San Justo.'):
+            self.assertIs(relevancia_del_resumen(prefijo + fuera), False)
+        for cercana in ('CORDOBA: Rio Seco.CABA: Comuna 1.', 'BUENOS AIRES: Avellaneda - Lanús.'):
+            self.assertIs(relevancia_del_resumen(prefijo + cercana), True)
+        self.assertIsNone(relevancia_del_resumen(prefijo + 'BUENOS AIRES: Área sin identificar.'))
+        self.assertIsNone(relevancia_del_resumen('Tormentas con ráfagas y granizo.'))
+
+    def test_html_and_rss_skip_known_outside_and_reuse_unknown_xml(self):
+        fuera = HOST + '/feeds/CAP/avisocortoplazo/2026_12_21_2100_cap_es.xml'
+        desc = ('Afectando parcialmente los siguientes Partidos y Departamentos: '
+                'CORDOBA: Rio Primero - Rio Seco.')
+        html = ('<title>RSS CAP SMN</title>'
+                f'<div class="item"><div class="descripcion">{desc}</div>'
+                f'<div class="link"><a href="{fuera}">Ver XML</a></div></div>'
+                f'<div class="item"><a href="{self.url}">Ver XML</a></div>')
+        rss = ('<rss><channel><title>Servicio Meteorologico Nacional</title>'
+               f'<item><link>{fuera}</link><description><![CDATA[<p>{desc}</p>]]></description></item>'
+               f'<item><link>{REMOTE_ACP}</link><description>Tormentas</description></item>'
+               '</channel></rss>')
+        self.assertEqual(index_entries(html.encode()), {fuera: False, self.url: None})
+        llamadas = []
+
+        def descargar(url):
+            llamadas.append(url)
+            if url == fuera:
+                self.fail('El XML lejano no debía descargarse')
+            return {INDEX: html.encode(), RSS: rss.encode(), self.url: self.xml,
+                    REMOTE_ACP: (FIXTURES / REMOTE_ACP.rsplit('/', 1)[1]).read_bytes()}[url]
+
+        inicial = update(self.path, descargar, lambda: self.start)
+        posterior = update(self.path, descargar, lambda: self.start + timedelta(hours=2))
+        self.assertFalse(inicial['stale'])
+        self.assertFalse(posterior['stale'])
+        self.assertEqual({a['url'] for a in inicial['items']}, {self.url})
+        self.assertTrue(all('CABA' in z for a in inicial['items'] for z in a['zonas_poligonos']))
+        self.assertEqual(llamadas.count(self.url), 1)
+        self.assertEqual(llamadas.count(REMOTE_ACP), 1)
 
     def test_queue_resumes_without_downloading_the_same_xml(self):
         second = self.url.replace('.xml', '_extra.xml')

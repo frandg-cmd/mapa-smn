@@ -11,7 +11,7 @@ class Aplazado(Exception):
 
 class ColaSMN:
     ventana = 600
-    vida_xml = 3600
+    retencion_fuera_del_indice = 7 * 24 * 3600
 
     def __init__(self, path, clock, *, limite_ventana=150, limite_ejecucion=80):
         self.path = Path(path)
@@ -29,7 +29,12 @@ class ColaSMN:
         ahora = self.clock().timestamp()
         self.estado['consultas'] = [t for t in self.estado['consultas'] if t > ahora - self.ventana]
         self.estado['xml'] = {url: xml for url, xml in self.estado['xml'].items()
-                              if xml['momento'] > ahora - self.vida_xml}
+                              if xml.get('visto', xml['momento']) > ahora - self.retencion_fuera_del_indice}
+
+    def marcar_indexados(self, urls):
+        ahora = self.clock().timestamp()
+        for url in urls & self.estado['xml'].keys():
+            self.estado['xml'][url]['visto'] = ahora
 
     def consultar(self, download, url):
         ahora = self.clock().timestamp()
@@ -61,7 +66,8 @@ class ColaSMN:
         return self.estado['xml'].get(url)
 
     def anotar_xml(self, url, refs, filas):
-        self.estado['xml'][url] = {'momento': self.clock().timestamp(), 'refs': sorted(refs), 'filas': filas}
+        ahora = self.clock().timestamp()
+        self.estado['xml'][url] = {'momento': ahora, 'visto': ahora, 'refs': sorted(refs), 'filas': filas}
 
     def guardar(self):
         self.depurar()
