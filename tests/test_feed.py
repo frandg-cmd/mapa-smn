@@ -1,0 +1,82 @@
+from datetime import datetime, timedelta
+from pathlib import Path
+import tempfile
+import unittest
+
+from actualizar_feed import HOST, INDEX, RSS, document, intersects, update
+
+
+FIXTURES = Path(__file__).with_name('fixtures')
+REMOTE_ACP = HOST + '/feeds/CAP/avisocortoplazo/2026_12_21_2109_cap_es.xml'
+
+
+def replay(url, xml, failing=()):
+    index = f'<title>RSS CAP SMN</title><a href="{url}">Ver XML CAP</a>'
+    rss = '<rss><channel><title>Servicio Meteorologico Nacional</title></channel></rss>'
+
+    def download(address):
+        if address in failing:
+            raise TimeoutError('Fallo simulado')
+        return {INDEX: index.encode(), RSS: rss.encode(), url: xml}[address]
+
+    return download
+
+
+class FeedTest(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.path = Path(folder.name) / 'feed.json'
+        candidates = sorted(FIXTURES.glob('CAP_*.xml'))
+        self.assertTrue(candidates, 'Falta el boletín real de CABA y alrededores')
+        fixture = candidates[0]
+        self.url = HOST + '/feeds/CAP/xml_generados/' + fixture.name
+        self.xml = fixture.read_bytes()
+        _, rows = document(self.url, self.xml)
+        self.hail = next(row for row in rows if row['hail'])
+        self.start = datetime.fromisoformat(self.hail['onset'])
+        self.end = datetime.fromisoformat(self.hail['expires'])
+
+    def test_real_local_bulletin(self):
+        feed = update(self.path, replay(self.url, self.xml), lambda: self.start)
+        self.assertFalse(feed['stale'])
+        self.assertEqual(feed['fetched_at'], self.start.isoformat())
+        row = feed['items'][0]
+        self.assertEqual(row['url'], self.url)
+        self.assertTrue(row['hail'])
+        self.assertTrue(row['severity'])
+        self.assertTrue(row['polygons'])
+        self.assertTrue(all(polygon[0] == polygon[-1] for polygon in row['polygons']))
+        self.assertTrue(any(item['onset'] == self.start.isoformat() for item in feed['items']))
+
+    def test_future_and_expiry(self):
+        source = replay(self.url, self.xml)
+        future = update(self.path, source, lambda: self.start - timedelta(minutes=1))
+        self.assertIn(self.hail, future['items'])
+        _, rows = document(self.url, self.xml)
+        last_expiry = max(datetime.fromisoformat(row['expires']) for row in rows)
+        expired = update(self.path, source, lambda: last_expiry)
+        self.assertFalse(expired['stale'])
+        self.assertEqual(expired['items'], [])
+
+    def test_source_failure_preserves_success(self):
+        valid = update(self.path, replay(self.url, self.xml), lambda: self.start)
+        for failing in [(RSS,), (INDEX,), (self.url,), (INDEX, RSS)]:
+            with self.subTest(failing=failing):
+                failed = update(self.path, replay(self.url, self.xml, failing), lambda: self.end)
+                self.assertTrue(failed['stale'])
+                self.assertEqual(failed['items'], valid['items'])
+                self.assertEqual(failed['fetched_at'], valid['fetched_at'])
+
+    def test_first_failure_has_no_success_time(self):
+        failed = update(self.path, replay(self.url, self.xml, (INDEX, RSS)), lambda: self.start)
+        self.assertTrue(failed['stale'])
+        self.assertIsNone(failed['fetched_at'])
+        self.assertEqual(failed['items'], [])
+
+    def test_real_acp_outside_area(self):
+        acp = (FIXTURES / REMOTE_ACP.rsplit('/', 1)[1]).read_bytes()
+        self.assertEqual(document(REMOTE_ACP, acp), (set(), []))
+
+    def test_bounding_box_overlap_is_not_enough(self):
+        self.assertFalse(intersects([[-58.1, -34.6], [-58.1, -34.1], [-58.4, -34.1]]))
