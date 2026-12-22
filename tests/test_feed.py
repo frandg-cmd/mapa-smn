@@ -2,8 +2,10 @@ from datetime import datetime, timedelta
 from pathlib import Path
 import tempfile
 import unittest
+from urllib.error import HTTPError
 
 from actualizar_feed import HOST, INDEX, RSS, document, index_links, intersects, update
+from cola_smn import Aplazado, ColaSMN
 
 
 FIXTURES = Path(__file__).with_name('fixtures')
@@ -90,3 +92,56 @@ class FeedTest(unittest.TestCase):
     def test_region_includes_ezeiza_beyond_the_original_extent(self):
         self.assertTrue(intersects([[-58.535, -34.856], [-58.530, -34.856], [-58.530, -34.850]]))
         self.assertFalse(intersects([[-58.925, -34.665], [-58.920, -34.665], [-58.920, -34.660]]))
+
+    def test_queue_resumes_without_downloading_the_same_xml(self):
+        second = self.url.replace('.xml', '_extra.xml')
+        base = replay(self.url, self.xml)
+        called = []
+
+        def source(address):
+            called.append(address)
+            if address == INDEX:
+                return base(INDEX) + f'<a href="{second}">Ver XML CAP</a>'.encode()
+            if address == second:
+                return self.xml
+            return base(address)
+
+        path = self.path.with_name('cola-smn.json')
+        clock = lambda: self.start
+        first = update(self.path, source, clock, cola=ColaSMN(path, clock, limite_ejecucion=3))
+        self.assertTrue(first['stale'])
+        self.assertEqual(len(called), 3)
+        resumed = update(self.path, source, clock, cola=ColaSMN(path, clock, limite_ejecucion=3))
+        self.assertFalse(resumed['stale'])
+        self.assertTrue(resumed['items'])
+        self.assertEqual(called.count(self.url), 1)
+        self.assertEqual(called.count(second), 1)
+
+    def test_rate_limit_blocks_additional_calls_across_runs(self):
+        path = self.path.with_name('cola-smn.json')
+        clock = lambda: self.start
+        cola = ColaSMN(path, clock)
+
+        def limite(url):
+            raise HTTPError(url, 429, 'Too Many Requests', {'Retry-After': '600'}, None)
+
+        with self.assertRaises(Aplazado):
+            cola.consultar(limite, INDEX)
+        cola.guardar()
+        nueva = ColaSMN(path, clock)
+        with self.assertRaises(Aplazado):
+            nueva.consultar(lambda _: self.fail('No se respetó Retry-After'), RSS)
+        self.assertEqual(nueva.usadas, 0)
+        mas_tarde = ColaSMN(path, lambda: self.start + timedelta(minutes=10))
+        self.assertEqual(mas_tarde.consultar(lambda _: b'OK', RSS), b'OK')
+
+    def test_rolling_budget_is_shared_across_runs(self):
+        path = self.path.with_name('cola-smn.json')
+        clock = lambda: self.start
+        primera = ColaSMN(path, clock, limite_ventana=2)
+        primera.consultar(lambda _: b'OK', INDEX)
+        primera.consultar(lambda _: b'OK', RSS)
+        primera.guardar()
+        segunda = ColaSMN(path, clock, limite_ventana=2)
+        with self.assertRaises(Aplazado):
+            segunda.consultar(lambda _: self.fail('Se excedió el límite compartido'), self.url)

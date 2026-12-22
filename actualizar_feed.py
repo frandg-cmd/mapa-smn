@@ -1,6 +1,5 @@
 """Lee CAP oficial y actualiza el JSON estático. Requiere Python 3.11+."""
 import argparse
-from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
 from html.parser import HTMLParser
 import json
@@ -10,6 +9,8 @@ from urllib.parse import urljoin, urlsplit
 from urllib.request import Request, urlopen
 from xml.etree import ElementTree as ET
 from zoneinfo import ZoneInfo
+
+from cola_smn import Aplazado, ColaSMN
 
 HOST = 'https://ssl.smn.gob.ar'
 INDEX = HOST + '/CAP/AR.php'
@@ -225,34 +226,41 @@ def document(url, data):
     return refs if kind == 'update' else set(), rows
 
 
-def collect(download, clock):
+def collect(download, clock, cola, prioritarios):
     links = set()
     errors = []
     for source, parse in ((INDEX, index_links), (RSS, rss_links)):
         try:
-            source_links = parse(download(source))
+            source_links = parse(cola.consultar(download, source))
             long_alerts = sum('/xml_generados/' in link for link in source_links)
             print(f'{source}: {len(source_links)} referencias CAP ({long_alerts} alertas).', flush=True)
             links.update(source_links)
+        except Aplazado as exc:
+            return [], errors, clock(), str(exc)
         except (OSError, ValueError, ET.ParseError) as exc:
             errors.append(f'{source}: {exc}')
 
     if errors:
-        return [], errors, clock()
+        return [], errors, clock(), None
 
     # El índice contiene alertas nacionales de varios fenómenos.
-    selected = sorted(url for url in links if '/avisocortoplazo/' in url or '_Tormenta_' in url)
+    selected = sorted((url for url in links if '/avisocortoplazo/' in url or '_Tormenta_' in url), reverse=True)
+    selected.sort(key=lambda url: (url not in prioritarios, '/avisocortoplazo/' not in url))
     records, replaced = [], set()
-    with ThreadPoolExecutor(max_workers=8) as pool:
-        pending = {pool.submit(download, url): url for url in selected}
-        for task in as_completed(pending):
-            url = pending[task]
-            try:
-                refs, rows = document(url, task.result())
-                records.extend(rows)
-                replaced.update(refs)
-            except (OSError, ValueError, ET.ParseError) as exc:
-                errors.append(f'{url}: {exc}')
+    for url in selected:
+        try:
+            guardado = cola.xml_guardado(url)
+            if guardado is None:
+                refs, rows = document(url, cola.consultar(download, url))
+                cola.anotar_xml(url, refs, rows)
+            else:
+                refs, rows = guardado['refs'], guardado['filas']
+            records.extend(rows)
+            replaced.update(refs)
+        except Aplazado as exc:
+            return [], errors, clock(), str(exc)
+        except (OSError, ValueError, ET.ParseError) as exc:
+            errors.append(f'{url}: {exc}')
     moment = clock()
     unique = {}
     for row in sorted(records, key=lambda item: (date(item['sent']), item['url'])):
@@ -261,18 +269,24 @@ def collect(download, clock):
         key = (row['category'], row['event'], row['severity'], row['onset'], row['expires'],
                json.dumps(row['polygons']))
         unique[key] = row
-    return sorted(unique.values(), key=lambda item: (date(item['onset']), item['url'])), errors, moment
+    return sorted(unique.values(), key=lambda item: (date(item['onset']), item['url'])), errors, moment, None
 
 
-def update(path, download=request, clock=lambda: datetime.now(timezone.utc)):
+def update(path, download=request, clock=lambda: datetime.now(timezone.utc), *, cola=None):
     previous = json.loads(path.read_text(encoding='utf-8')) if path.exists() else {
         'fetched_at': None, 'items': [],
     }
-    items, errors, moment = collect(download, clock)
-    if errors:
+    cola = cola if cola is not None else ColaSMN(path.with_name('cola-smn.json'), clock)
+    try:
+        items, errors, moment, aplazado = collect(download, clock, cola, {a['url'] for a in previous['items']})
+    finally:
+        cola.guardar()
+    if errors or aplazado:
         for error in errors:
             print(error, flush=True)
-        feed = {**previous, 'stale': True, 'error': 'Consulta incompleta al SMN'}
+        if aplazado:
+            print(aplazado, flush=True)
+        feed = {**previous, 'stale': True, 'error': aplazado or 'Consulta incompleta al SMN'}
         if feed == previous:
             return feed
     else:
@@ -289,4 +303,6 @@ def update(path, download=request, clock=lambda: datetime.now(timezone.utc)):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, default=Path('site/feed.json'))
-    update(parser.parse_args().output)
+    parser.add_argument('--cola', type=Path, default=Path('cola-smn.json'))
+    args = parser.parse_args()
+    update(args.output, cola=ColaSMN(args.cola, lambda: datetime.now(timezone.utc)))

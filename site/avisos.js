@@ -1,5 +1,6 @@
 const preferencia = 'mapa-smn-notificaciones';
 const historial = 'mapa-smn-notificaciones-enviadas';
+const claveOpciones = 'mapa-smn-tipos-de-notificacion';
 export const compatible = 'Notification' in window && 'serviceWorker' in navigator;
 let registro;
 const enCurso = new Set();
@@ -12,6 +13,23 @@ function guardar(clave, valor) {
   try { localStorage.setItem(clave, valor); } catch { /* La preferencia dura esta visita. */ }
 }
 let preferida = leer(preferencia) === 'si';
+const opciones = {granizo: true, tormentas: true, inicio: true, fin: false};
+try {
+  const guardadas = JSON.parse(leer(claveOpciones) || '{}');
+  for (const nombre of Object.keys(opciones)) {
+    if (typeof guardadas?.[nombre] === 'boolean') opciones[nombre] = guardadas[nombre];
+  }
+} catch { /* Se conservan los valores iniciales. */ }
+
+export function seleccionada(nombre) {
+  return opciones[nombre] === true;
+}
+
+export function configurar(nombre, valor) {
+  if (!Object.hasOwn(opciones, nombre)) return;
+  opciones[nombre] = valor;
+  guardar(claveOpciones, JSON.stringify(opciones));
+}
 export function activa() {
   return compatible && preferida && Notification.permission === 'granted';
 }
@@ -47,7 +65,7 @@ function recuperar() {
   } catch { /* Una preferencia dañada no bloquea nuevos avisos. */ }
 }
 
-export async function avisar({id, caduca, titulo, zonas}) {
+export async function avisar({id, caduca, titulo, zonas, mensaje}) {
   if (!activa() || enCurso.has(id)) return;
   enCurso.add(id);
   try {
@@ -56,7 +74,7 @@ export async function avisar({id, caduca, titulo, zonas}) {
       if (enviadas.has(id) || !activa() || caduca <= Date.now()) return;
       const canal = await worker();
       if (!activa() || caduca <= Date.now()) return;
-      await canal.showNotification(titulo, {body: `Cubre ${zonas}.`, tag: id});
+      await canal.showNotification(titulo, {body: `${mensaje}${zonas}.`, tag: id});
       enviadas.set(id, caduca);
       guardar(historial, JSON.stringify([...enviadas].filter(([, fin]) => fin > Date.now())));
     };
