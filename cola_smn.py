@@ -13,7 +13,12 @@ class ColaSMN:
     ventana = 600
     retencion_fuera_del_indice = 7 * 24 * 3600
 
-    def __init__(self, path, clock, *, limite_ventana=150, limite_ejecucion=80):
+    def __init__(self, path, clock, *, limite_ventana=150, limite_ejecucion=300,
+                 dormir=None, espera_maxima=660):
+        # Con `dormir`, la ejecución espera cupo en la ventana en vez de aplazar.
+        # Una emisión del SMN puede superar el presupuesto de una sola ventana.
+        self.dormir = dormir
+        self.espera_maxima = espera_maxima
         self.path = Path(path)
         self.clock = clock
         self.limite_ventana = limite_ventana
@@ -41,6 +46,15 @@ class ColaSMN:
         self.depurar()
         if ahora < self.estado['esperar_hasta']:
             raise Aplazado('El SMN limitó las consultas. La cola espera el próximo turno habilitado.')
+        if (self.usadas < self.limite_ejecucion and self.dormir and
+                len(self.estado['consultas']) >= self.limite_ventana):
+            espera = min(self.estado['consultas']) + self.ventana - ahora + 1
+            if espera <= self.espera_maxima:
+                print(f'Cupo agotado: espera de {espera:.0f} s.', flush=True)
+                self.espera_maxima -= espera
+                self.dormir(espera)
+                ahora = self.clock().timestamp()
+                self.depurar()
         if (self.usadas >= self.limite_ejecucion or
                 len(self.estado['consultas']) >= self.limite_ventana):
             raise Aplazado('Hay XML pendientes en la cola de consultas del SMN.')

@@ -7,6 +7,7 @@ from html.parser import HTMLParser
 import json
 from pathlib import Path
 import re
+import time
 from unicodedata import normalize, combining
 from urllib.parse import urljoin, urlsplit
 from urllib.request import Request, urlopen
@@ -433,6 +434,7 @@ if __name__ == '__main__':
     parser.add_argument('--output', type=Path, default=Path('site/feed.json'))
     parser.add_argument('--cola', type=Path, default=Path('cola-smn.json'))
     args = parser.parse_args()
-    feed = update(args.output, cola=ColaSMN(args.cola, lambda: datetime.now(timezone.utc)))
+    feed = update(args.output, cola=ColaSMN(
+        args.cola, lambda: datetime.now(timezone.utc), dormir=time.sleep))
     if args.output.name == 'feed.json':
         publicar_catalogo(args.output, feed)

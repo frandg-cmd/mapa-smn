@@ -14,7 +14,7 @@ permissions: {}
 jobs:
   actualizar:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 20
     permissions:
       contents: write
     steps:

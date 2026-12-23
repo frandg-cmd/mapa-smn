@@ -198,6 +198,21 @@ class FeedTest(unittest.TestCase):
         mas_tarde = ColaSMN(path, lambda: self.start + timedelta(minutes=10))
         self.assertEqual(mas_tarde.consultar(lambda _: b'OK', RSS), b'OK')
 
+    def test_waits_for_window_and_never_exceeds_budget(self):
+        momento = [self.start]
+        esperas = []
+
+        def dormir(segundos):
+            esperas.append(segundos)
+            momento[0] += timedelta(seconds=segundos)
+
+        cola = ColaSMN(self.path.with_name('cola-smn.json'), lambda: momento[0],
+                       limite_ventana=2, dormir=dormir)
+        for url in (INDEX, RSS, self.url):
+            self.assertEqual(cola.consultar(lambda _: b'OK', url), b'OK')
+            self.assertLessEqual(len(cola.estado['consultas']), 2)
+        self.assertEqual(esperas, [601])
+
     def test_rolling_budget_is_shared_across_runs(self):
         path = self.path.with_name('cola-smn.json')
         clock = lambda: self.start
