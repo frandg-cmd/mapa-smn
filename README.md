@@ -15,3 +15,11 @@ Para publicar, elegí **GitHub Actions** en **Settings → Pages → Source**, c
 Pruebas del lector con Python 3.11+ y sin dependencias externas: `python -m unittest discover -s tests`.
 
 Screenshots: 2026-12-22 · `f44a26a` · [Capturas del mapa publicado](screenshots/).
+
+## Avisos con el mapa cerrado
+
+`site/avisos-cerrado.html` genera un código que se guarda como secreto `AVISOS_PUSH`. Cada ejecución avisa las alertas nuevas de CABA, una vez por nivel y vencimiento. Admite un solo dispositivo. Para probarlo, ejecutar la acción con «Mandar un aviso de prueba».
+
+## Disparador externo
+
+GitHub puede demorar horas las ejecuciones programadas. Para consultar cada 15 minutos, un servicio de cron puede hacer `POST https://api.github.com/repos/frandg-cmd/mapa-smn/actions/workflows/feed.yml/dispatches` con el cuerpo `{"ref":"main"}` y un token limitado a este repositorio con permiso Actions de lectura y escritura.
