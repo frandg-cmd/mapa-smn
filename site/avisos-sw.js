@@ -7,3 +7,8 @@ self.addEventListener('notificationclick', event => {
     else await self.clients.openWindow(self.registration.scope);
   })());
 });
+
+self.addEventListener('push', event => {
+  const aviso = event.data?.json() ?? {};
+  event.waitUntil(self.registration.showNotification(aviso.titulo || 'Alerta del SMN', {body: aviso.mensaje || ''}));
+});
