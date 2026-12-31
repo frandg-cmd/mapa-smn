@@ -2,6 +2,11 @@ name: Actualizar mapa SMN
 
 on:
   workflow_dispatch:
+    inputs:
+      prueba:
+        description: 'Mandar un aviso de prueba'
+        type: boolean
+        default: false
   schedule:
     - cron: '2-57/5 * * * *'
 
@@ -28,11 +33,19 @@ jobs:
         run: python -m unittest discover -s tests
       - name: Consultar el SMN
         run: python actualizar_feed.py
+      - name: Avisar por Web Push
+        continue-on-error: true
+        env:
+          AVISOS_PUSH: ${{ secrets.AVISOS_PUSH }}
+          PRUEBA: ${{ inputs.prueba && '--prueba' || '' }}
+        run: |
+          if [ -n "$AVISOS_PUSH" ]; then pip install --quiet 'pywebpush>=2,<3'; fi
+          python enviar_avisos.py $PRUEBA
       - name: Guardar el estado del feed
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add site/feed.json cola-smn.json
+          git add site/feed.json cola-smn.json avisos-enviados.json
           if ! git diff --cached --quiet; then
             git commit -m 'Actualizar feed del SMN'
             git push origin HEAD

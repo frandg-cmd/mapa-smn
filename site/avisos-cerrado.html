@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="es-AR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Avisos con el mapa cerrado</title>
+<style>body{font:16px/1.5 system-ui,sans-serif;background:#edf2ee;color:#153934;max-width:560px;margin:0 auto;padding:20px}
+button{font:inherit;font-weight:700;padding:12px 16px;border:0;border-radius:10px;background:#17493d;color:#fff}
+textarea{width:100%;height:120px;margin:8px 0;font:12px monospace}[hidden]{display:none}</style></head>
+<body>
+<h1>Avisos con el mapa cerrado</h1>
+<p>Para las alertas de CABA en este teléfono o computadora.</p>
+<p><button id="activar" type="button">Generar mi código</button></p>
+<p id="estado" role="status"></p>
+<div id="resultado" hidden>
+<textarea id="codigo" readonly aria-label="Código para GitHub"></textarea>
+<button id="copiar" type="button">Copiar código</button>
+<ol>
+<li>Abrí <a href="https://github.com/frandg-cmd/mapa-smn/settings/secrets/actions/new" target="_blank" rel="noopener">el secreto nuevo en GitHub</a>.</li>
+<li>Name: <b>AVISOS_PUSH</b>. En Secret, pegá el código.</li>
+<li>Tocá <b>Add secret</b>.</li>
+</ol>
+<p>El código es privado: no lo compartas. Si generás otro, reemplazá el secreto, porque el anterior deja de funcionar.</p>
+</div>
+<p><a href="./">Volver al mapa</a></p>
+<script type="module">
+const $ = id => document.getElementById(id);
+const b64 = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+$('activar').onclick = async () => {
+  try {
+    if (!('PushManager' in window)) throw new Error('Este navegador no admite avisos push.');
+    if (await Notification.requestPermission() !== 'granted') throw new Error('Falta permitir las notificaciones.');
+    $('estado').textContent = 'Generando…';
+    await navigator.serviceWorker.register('./avisos-sw.js');
+    const canal = await navigator.serviceWorker.ready;
+    const par = await crypto.subtle.generateKey({name: 'ECDSA', namedCurve: 'P-256'}, true, ['sign', 'verify']);
+    const publica = await crypto.subtle.exportKey('raw', par.publicKey);
+    const privada = await crypto.subtle.exportKey('jwk', par.privateKey);
+    await (await canal.pushManager.getSubscription())?.unsubscribe();
+    const suscripcion = await canal.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: publica});
+    $('codigo').value = JSON.stringify({clave: privada.d, suscripcion});
+    $('resultado').hidden = false;
+    $('estado').textContent = 'Listo. Falta guardarlo en GitHub.';
+  } catch (error) {
+    $('estado').textContent = 'No se pudo: ' + error.message;
+  }
+};
+$('copiar').onclick = async () => {
+  $('codigo').select();
+  await navigator.clipboard.writeText($('codigo').value);
+  $('estado').textContent = 'Código copiado.';
+};
+</script>
+</body></html>
