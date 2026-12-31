@@ -166,6 +166,10 @@ def channel_entries(root, source, *, acp_only):
     links = {}
     skipped = 0
     for item in channel.findall('{*}item'):
+        # Sin avisos vigentes, el SMN publica un ítem de relleno que apunta a su portada.
+        if (acp_only and value(item, 'link') == 'https://www.smn.gob.ar/rss'
+                and value(item, 'description').startswith('No se han emitido Avisos')):
+            continue
         address = urlsplit(urljoin(source, value(item, 'link')))
         url = HOST + address.path if address.hostname == 'ssl.smn.gob.ar' else ''
         if not CAP_URL.fullmatch(url) or url == RSS or (acp_only and '/avisocortoplazo/' not in url):
